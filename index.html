@@ -40,63 +40,49 @@
       gap: 12px;
       padding: 8px 14px;
       border-radius: 999px;
-      background: rgba(14, 17, 25, 0.82);
+      background: rgba(14, 17, 25, 0.84);
       backdrop-filter: blur(16px);
       border: 1px solid var(--border);
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
     .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      font-weight: 800;
-      text-decoration: none;
-      color: var(--text);
-      padding-left: 4px;
-      letter-spacing: 0.04em;
+      display: flex; align-items: center; gap: 9px;
+      font-weight: 800; text-decoration: none; color: var(--text); padding-left: 4px; letter-spacing: 0.04em;
     }
     .brand-badge {
-      display: inline-grid;
-      place-items: center;
-      width: 30px;
-      height: 30px;
-      border-radius: 9px;
-      background: var(--accent);
-      color: #fff;
-      font-size: 0.84rem;
+      display: inline-grid; place-items: center; width: 30px; height: 30px;
+      border-radius: 9px; background: var(--accent); color: #fff; font-size: 0.84rem;
     }
     .nav-pills {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      background: rgba(255, 255, 255, 0.04);
-      padding: 4px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
+      display: flex; align-items: center; gap: 4px;
+      background: rgba(255, 255, 255, 0.04); padding: 4px; border-radius: 999px; border: 1px solid var(--border);
     }
-    .nav-pills a {
-      color: var(--muted);
-      text-decoration: none;
-      font-size: 0.86rem;
-      padding: 6px 13px;
-      border-radius: 999px;
-      transition: 0.15s ease;
+    .nav-item {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: var(--muted); text-decoration: none; font-size: 0.86rem;
+      padding: 7px 14px; border-radius: 999px; background: transparent; border: none;
+      transition: 0.15s ease; white-space: nowrap;
     }
-    .nav-pills a:hover, .nav-pills a.active {
-      background: #fff;
-      color: #090b10;
-      font-weight: 700;
+    .nav-item svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .nav-item:hover, .nav-item.active { background: #fff; color: #090b10; font-weight: 700; }
+
+    .genre-dropdown { position: relative; }
+    .genre-menu {
+      position: absolute; top: calc(100% + 8px); left: 0; min-width: 170px;
+      background: #121620; border: 1px solid var(--border); border-radius: 16px;
+      padding: 6px; display: grid; gap: 2px; box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+      z-index: 50;
     }
+    .genre-menu a {
+      color: var(--text); text-decoration: none; font-size: 0.86rem;
+      padding: 8px 12px; border-radius: 10px;
+    }
+    .genre-menu a:hover { background: rgba(255, 255, 255, 0.09); }
+
     .right-actions { display: flex; align-items: center; gap: 8px; }
     button, input, select {
-      font: inherit;
-      color: var(--text);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 0.86rem;
-      outline: none;
+      font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; padding: 8px 14px; font-size: 0.86rem; outline: none;
     }
     button { cursor: pointer; font-weight: 600; transition: transform 0.15s ease, opacity 0.15s ease; }
     button:hover:not(:disabled) { opacity: 0.94; }
@@ -105,40 +91,23 @@
     button.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
 
     .hero {
-      position: relative;
-      min-height: 76vh;
-      display: flex;
-      align-items: center;
-      padding: 120px 6% 72px;
-      overflow: hidden;
-      border-bottom: 1px solid var(--border);
+      position: relative; min-height: 76vh; display: flex; align-items: center;
+      padding: 120px 6% 72px; overflow: hidden; border-bottom: 1px solid var(--border);
     }
     .collage {
-      position: absolute;
-      inset: -24% -14%;
-      display: grid;
-      grid-template-columns: repeat(6, minmax(150px, 1fr));
-      gap: 16px;
-      transform: rotate(-11deg) scale(1.08);
-      opacity: 0.52;
-      pointer-events: none;
+      position: absolute; inset: -24% -14%; display: grid;
+      grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 16px;
+      transform: rotate(-11deg) scale(1.08); opacity: 0.52; pointer-events: none;
     }
     .tile {
-      height: 250px;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
+      height: 250px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 14px; display: flex; flex-direction: column; justify-content: flex-end;
       box-shadow: inset 0 -80px 60px rgba(9, 11, 16, 0.85);
     }
     .tile span { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #fca5a5; }
     .tile strong { font-size: 0.98rem; color: #fff; }
     .hero::after {
-      content: "";
-      position: absolute;
-      inset: 0;
+      content: ""; position: absolute; inset: 0;
       background:
         radial-gradient(circle at 75% 30%, rgba(229, 9, 20, 0.16), transparent 45%),
         linear-gradient(90deg, rgba(9,11,16,0.97) 0%, rgba(9,11,16,0.84) 48%, rgba(9,11,16,0.38) 100%);
@@ -159,66 +128,34 @@
     .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     .genre-rows { display: grid; gap: 34px; }
-    .genre-row-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
+    .genre-row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
     .genre-row-head h3 { font-size: 1.12rem; }
     .see-all-link {
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: #e5e7eb;
-      text-decoration: none;
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.04);
+      font-size: 0.8rem; font-weight: 700; color: #e5e7eb; text-decoration: none;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04);
     }
     .see-all-link:hover { background: #fff; color: #090b10; border-color: #fff; }
 
-    .row-grid-6 {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 14px;
-    }
-    @media (max-width: 1100px) {
-      .row-grid-6 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    }
+    .row-grid-6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 1100px) { .row-grid-6 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     @media (max-width: 760px) {
       .row-grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .nav-pills { display: none; }
     }
 
     .movie-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transition: transform 0.18s ease, border-color 0.18s ease;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; display: flex; flex-direction: column; transition: transform 0.18s ease, border-color 0.18s ease;
     }
     .movie-card:hover { transform: translateY(-4px); border-color: rgba(229, 9, 20, 0.55); }
     .poster {
-      aspect-ratio: 2 / 3;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      position: relative;
-      box-shadow: inset 0 -90px 55px rgba(9, 11, 16, 0.92);
+      aspect-ratio: 2 / 3; padding: 12px; display: flex; flex-direction: column;
+      justify-content: space-between; box-shadow: inset 0 -90px 55px rgba(9, 11, 16, 0.92);
     }
     .poster-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
     .tag {
-      font-size: 0.66rem;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(9, 11, 16, 0.78);
-      border: 1px solid var(--border);
-      color: #e5e7eb;
+      font-size: 0.66rem; padding: 2px 7px; border-radius: 999px;
+      background: rgba(9, 11, 16, 0.78); border: 1px solid var(--border); color: #e5e7eb;
     }
     .tag.open { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
     .poster-title { font-size: 0.92rem; font-weight: 800; line-height: 1.25; }
@@ -227,28 +164,16 @@
     .movie-body button { padding: 6px 10px; font-size: 0.8rem; }
 
     .backdrop {
-      position: fixed; inset: 0; z-index: 60;
-      background: rgba(0, 0, 0, 0.76);
-      backdrop-filter: blur(6px);
-      display: grid; place-items: center; padding: 18px;
+      position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.76);
+      backdrop-filter: blur(6px); display: grid; place-items: center; padding: 18px;
     }
     .modal {
-      width: min(440px, 100%);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 24px;
-      display: grid;
-      gap: 14px;
+      width: min(440px, 100%); background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 24px; display: grid; gap: 14px;
     }
     .auth-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      background: var(--bg);
-      padding: 4px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: var(--bg); padding: 4px; border-radius: 999px; border: 1px solid var(--border);
     }
     .auth-tabs button.active { background: #fff; color: #090b10; border-color: #fff; }
     .modal form { display: grid; gap: 12px; }
@@ -258,12 +183,10 @@
     .link-btn { background: none; border: none; padding: 0; color: #fca5a5; text-decoration: underline; }
     .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; flex-wrap: wrap; }
     .error-text { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; }
-
     .toast {
       position: fixed; bottom: 22px; right: 22px; z-index: 70;
       background: var(--card); border: 1px solid rgba(229, 9, 20, 0.5);
-      padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      padding: 12px 16px; border-radius: 12px; font-size: 0.9rem; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
     }
   </style>
 </head>
@@ -274,9 +197,31 @@
       <span>КИНО САН</span>
     </a>
     <nav class="nav-pills" aria-label="Үндсэн цэс">
-      <a class="active" href="#top">Нүүр</a>
-    <a href="catalog.html">Кино сан</a>
-      <a href="plans.html">Багц</a>
+      <a class="nav-item active" href="#top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+        <span>Нүүр</span>
+      </a>
+      <div class="genre-dropdown">
+        <button type="button" id="genreDropdownBtn" class="nav-item" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Жанр</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="genreMenu" class="genre-menu" hidden>
+          <a href="genre.html?genre=Drama">Drama</a>
+          <a href="genre.html?genre=Action">Action</a>
+          <a href="genre.html?genre=Comedy">Comedy</a>
+          <a href="genre.html?genre=Thriller">Thriller</a>
+        </div>
+      </div>
+      <a class="nav-item" href="catalog.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 10h4M17 10h4M3 14h4M17 14h4"/></svg>
+        <span>Кино сан</span>
+      </a>
+      <a class="nav-item" href="plans.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3Z"/><path d="M19 16l.8 1.9L21.7 18l-1.9.8L19 21l-.8-2.2L16.3 18l1.9-.1L19 16Z"/></svg>
+        <span>Багц</span>
+      </a>
     </nav>
     <div class="right-actions">
       <span id="memberBadge" style="font-size:0.84rem;color:var(--muted);">Зочин</span>
@@ -292,7 +237,7 @@
       <p>Бүртгүүлээд багцаа идэвхжүүлсэн бол бүх киног нэмэлт төлбөргүй үзнэ. Хугацаа дуусахад дахин сунгана.</p>
       <div class="hero-cta">
         <a href="plans.html"><button class="accent">Одоо эхлэх</button></a>
-        <a href="#catalog"><button>Кино сан үзэх</button></a>
+        <a href="catalog.html"><button>Кино сан үзэх</button></a>
       </div>
     </div>
   </section>
@@ -308,14 +253,13 @@
           <input id="searchInput" type="search" placeholder="Кино хайх..." />
           <select id="genreSelect">
             <option value="all">Бүх төрөл</option>
-            <option value="Action">Action</option>
             <option value="Drama">Drama</option>
-            <option value="Sci-Fi">Sci-Fi</option>
+            <option value="Action">Action</option>
+            <option value="Comedy">Comedy</option>
             <option value="Thriller">Thriller</option>
           </select>
         </div>
       </div>
-
       <div id="genreRows" class="genre-rows"></div>
     </section>
   </main>
@@ -326,7 +270,6 @@
         <button type="button" id="tabLogin" class="active">Нэвтрэх</button>
         <button type="button" id="tabRegister">Бүртгүүлэх</button>
       </div>
-
       <form id="loginForm">
         <p style="color:var(--muted);font-size:0.9rem;">Бүртгэлтэй имэйл эсвэл дугаараар нэвтэрнэ үү.</p>
         <input id="loginContact" type="text" placeholder="Имэйл эсвэл 99112233" required />
@@ -338,7 +281,6 @@
           <button type="submit" class="primary">Нэвтрэх</button>
         </div>
       </form>
-
       <form id="registerForm" hidden>
         <p style="color:var(--muted);font-size:0.9rem;">1-р алхам: Мэдээллээ оруулж баталгаажуулах код авна.</p>
         <input id="regName" type="text" placeholder="Хэрэглэгчийн нэр" required />
@@ -351,7 +293,6 @@
           <button type="submit" class="accent">Код илгээх</button>
         </div>
       </form>
-
       <form id="otpForm" hidden>
         <p id="otpHint" style="color:var(--muted);font-size:0.9rem;">Баталгаажуулах 6 оронтой кодыг оруулна уу.</p>
         <input id="otpCode" class="otp-input" type="text" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="000000" required />
@@ -367,24 +308,12 @@
       </form>
     </div>
   </div>
-
   <div id="toast" class="toast" hidden></div>
 
   <script>
-    const GENRES = ["Action", "Drama", "Sci-Fi", "Thriller"];
+    const GENRES = ["Drama", "Action", "Comedy", "Thriller"];
     const ROW_LIMIT = 6;
-
     const DEFAULT_MOVIES = [
-      // Action (8)
-      { title: "Шөнийн Хурд", genre: "Action", year: 2026, duration: "2ц 04м" },
-      { title: "Галт Зам", genre: "Action", year: 2025, duration: "1ц 56м" },
-      { title: "Төмөр Зориг", genre: "Action", year: 2025, duration: "2ц 12м" },
-      { title: "Сүүлийн Мөргөлдөөн", genre: "Action", year: 2024, duration: "1ц 59м" },
-      { title: "Хар Сүүдэр", genre: "Action", year: 2026, duration: "2ц 08м" },
-      { title: "Хязгаарын Цаана", genre: "Action", year: 2024, duration: "1ц 51м" },
-      { title: "Шуурганы Төв", genre: "Action", year: 2026, duration: "1ц 54м" },
-      { title: "Босогчид", genre: "Action", year: 2025, duration: "2ц 02м" },
-      // Drama (8)
       { title: "Намрын Захидал", genre: "Drama", year: 2025, duration: "2ц 11м" },
       { title: "Зүрхний Сонголт", genre: "Drama", year: 2026, duration: "1ц 48м" },
       { title: "Оддын Хайр", genre: "Drama", year: 2025, duration: "1ц 55м" },
@@ -393,15 +322,21 @@
       { title: "Амьдралруу Тэмүүл", genre: "Drama", year: 2026, duration: "2ц 09м" },
       { title: "Наран Цэцэг", genre: "Drama", year: 2026, duration: "1ц 49м" },
       { title: "Өглөөний Нар", genre: "Drama", year: 2024, duration: "1ц 46м" },
-      // Sci-Fi (7)
-      { title: "Сарны Тойрог", genre: "Sci-Fi", year: 2026, duration: "2ц 19м" },
-      { title: "Хоосон Орон Зай", genre: "Sci-Fi", year: 2025, duration: "1ц 52м" },
-      { title: "Цаг Хугацааны Хүлээс", genre: "Sci-Fi", year: 2026, duration: "2ц 15м" },
-      { title: "Ирээдүйн Мөр", genre: "Sci-Fi", year: 2024, duration: "2ц 01м" },
-      { title: "Огторгуйн Дохио", genre: "Sci-Fi", year: 2025, duration: "1ц 58м" },
-      { title: "Нэгдүгээр Станц", genre: "Sci-Fi", year: 2024, duration: "2ц 06м" },
-      { title: "Шинэ Гараг", genre: "Sci-Fi", year: 2026, duration: "2ц 17м" },
-      // Thriller (7)
+      { title: "Шөнийн Хурд", genre: "Action", year: 2026, duration: "2ц 04м" },
+      { title: "Галт Зам", genre: "Action", year: 2025, duration: "1ц 56м" },
+      { title: "Төмөр Зориг", genre: "Action", year: 2025, duration: "2ц 12м" },
+      { title: "Сүүлийн Мөргөлдөөн", genre: "Action", year: 2024, duration: "1ц 59м" },
+      { title: "Хар Сүүдэр", genre: "Action", year: 2026, duration: "2ц 08м" },
+      { title: "Хязгаарын Цаана", genre: "Action", year: 2024, duration: "1ц 51м" },
+      { title: "Шуурганы Төв", genre: "Action", year: 2026, duration: "1ц 54м" },
+      { title: "Босогчид", genre: "Action", year: 2025, duration: "2ц 02м" },
+      { title: "Хотын Инээд", genre: "Comedy", year: 2026, duration: "1ц 42м" },
+      { title: "Санамсаргүй Зочин", genre: "Comedy", year: 2025, duration: "1ц 47м" },
+      { title: "Найзуудын Аялал", genre: "Comedy", year: 2025, duration: "1ц 53м" },
+      { title: "Буруу Дуудлага", genre: "Comedy", year: 2024, duration: "1ц 39м" },
+      { title: "Оффисын Өдөр", genre: "Comedy", year: 2026, duration: "1ц 45м" },
+      { title: "Гэр бүлийн Камер", genre: "Comedy", year: 2024, duration: "1ц 50м" },
+      { title: "Шинэ Жилийн Төлөв", genre: "Comedy", year: 2026, duration: "1ц 44м" },
       { title: "Харанхуй Гүүр", genre: "Thriller", year: 2025, duration: "1ц 59м" },
       { title: "Нууц Төлөвлөгөө", genre: "Thriller", year: 2024, duration: "2ц 05м" },
       { title: "Чимээгүй Өрөө", genre: "Thriller", year: 2025, duration: "1ц 53м" },
@@ -410,91 +345,52 @@
       { title: "Хяналтын Цэг", genre: "Thriller", year: 2024, duration: "1ц 57м" },
       { title: "Хүйтэн Мөр", genre: "Thriller", year: 2026, duration: "2ц 10м" }
     ];
-
     const GRADIENTS = {
-      Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
       Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
-      "Sci-Fi": "linear-gradient(155deg, #134e4a, #1e293b 55%, #0c0f17)",
+      Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
+      Comedy: "linear-gradient(155deg, #7c4a12, #2b2136 55%, #0c0f17)",
       Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)"
     };
-
     const SESSION_KEY = "kinosan_member_v1";
     const USERS_KEY = "kinosan_users_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const DEMO_OTP = "123456";
 
     function safeReadJSON(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch {
-        return fallback;
-      }
+      try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
     }
-
     let session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
-    let pendingReg = null;
-    let otpDeadline = 0;
-    let otpInterval = null;
-    let toastTimer = null;
+    let pendingReg = null, otpDeadline = 0, otpInterval = null, toastTimer = null;
 
     const normalizeContact = v => v.trim().toLowerCase();
-    const getUsers = () => {
-      const list = safeReadJSON(USERS_KEY, []);
-      return Array.isArray(list) ? list : [];
-    };
-    const setUsers = u => {
-      try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch {}
-    };
-
-    function getMovies() {
-      const saved = safeReadJSON(MOVIES_KEY, null);
-      return Array.isArray(saved) && saved.length ? saved : DEFAULT_MOVIES;
-    }
+    const getUsers = () => { const l = safeReadJSON(USERS_KEY, []); return Array.isArray(l) ? l : []; };
+    const setUsers = u => { try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch {} };
+    const getMovies = () => { const s = safeReadJSON(MOVIES_KEY, null); return Array.isArray(s) && s.length ? s : DEFAULT_MOVIES; };
     const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
-    const saveSession = () => {
-      try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {}
-    };
+    const saveSession = () => { try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {} };
 
     function showToast(msg) {
       const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.hidden = false;
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+      el.textContent = msg; el.hidden = false;
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
     }
-
-    function stopOtpTimer() {
-      clearInterval(otpInterval);
-      otpInterval = null;
-    }
-
+    function stopOtpTimer() { clearInterval(otpInterval); otpInterval = null; }
     function startOtpTimer() {
       stopOtpTimer();
       otpDeadline = Date.now() + 5 * 60 * 1000;
       const timerEl = document.getElementById("otpTimer");
       const resendBtn = document.getElementById("resendOtpBtn");
       resendBtn.disabled = true;
-
       const tick = () => {
         const left = Math.max(0, Math.ceil((otpDeadline - Date.now()) / 1000));
-        const mm = String(Math.floor(left / 60)).padStart(2, "0");
-        const ss = String(left % 60).padStart(2, "0");
-        timerEl.textContent = `Үлдсэн хугацаа: ${mm}:${ss}`;
-        if (left === 0) {
-          stopOtpTimer();
-          resendBtn.disabled = false;
-          document.getElementById("otpError").textContent = "Кодын хугацаа дууссан. Дахин илгээнэ үү.";
-        }
+        timerEl.textContent = `Үлдсэн хугацаа: ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+        if (left === 0) { stopOtpTimer(); resendBtn.disabled = false; document.getElementById("otpError").textContent = "Кодын хугацаа дууссан. Дахин илгээнэ үү."; }
       };
-      tick();
-      otpInterval = setInterval(tick, 1000);
+      tick(); otpInterval = setInterval(tick, 1000);
     }
-
     function openAuth(mode = "login") {
       stopOtpTimer();
-      const isReg = mode === "register";
-      const isOtp = mode === "otp";
+      const isReg = mode === "register", isOtp = mode === "otp";
       document.getElementById("tabLogin").classList.toggle("active", !isReg && !isOtp);
       document.getElementById("tabRegister").classList.toggle("active", isReg || isOtp);
       document.getElementById("loginForm").hidden = isReg || isOtp;
@@ -504,34 +400,22 @@
       document.getElementById("regError").textContent = "";
       document.getElementById("otpError").textContent = "";
       document.getElementById("authBackdrop").hidden = false;
-
       if (isOtp) {
         document.getElementById("otpCode").value = "";
         document.getElementById("otpHint").textContent = `${pendingReg?.contact || ""} хаягт илгээсэн 6 оронтой кодыг оруулна уу (demo: 123456).`;
-        startOtpTimer();
-        document.getElementById("otpCode").focus();
-      } else if (isReg) {
-        document.getElementById("regName").focus();
-      } else {
-        document.getElementById("loginContact").focus();
-      }
+        startOtpTimer(); document.getElementById("otpCode").focus();
+      } else if (isReg) document.getElementById("regName").focus();
+      else document.getElementById("loginContact").focus();
     }
-
-    function closeAuth() {
-      stopOtpTimer();
-      document.getElementById("authBackdrop").hidden = true;
-    }
+    function closeAuth() { stopOtpTimer(); document.getElementById("authBackdrop").hidden = true; }
 
     function buildCollage() {
       const movies = getMovies();
       document.getElementById("collage").innerHTML = Array.from({ length: 18 }, (_, i) => {
         const m = movies[i % movies.length];
-        return `<div class="tile" style="background:${GRADIENTS[m.genre] || GRADIENTS.Action}">
-          <span>${m.genre}</span><strong>${m.title}</strong>
-        </div>`;
+        return `<div class="tile" style="background:${GRADIENTS[m.genre] || GRADIENTS.Drama}"><span>${m.genre}</span><strong>${m.title}</strong></div>`;
       }).join("");
     }
-
     function renderGenreRows() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const selectedGenre = document.getElementById("genreSelect").value;
@@ -540,12 +424,8 @@
       const genresToShow = selectedGenre === "all" ? GENRES : [selectedGenre];
 
       const html = genresToShow.map(genre => {
-        const matches = allMovies.filter(m =>
-          m.genre === genre && (!q || m.title.toLowerCase().includes(q))
-        );
+        const matches = allMovies.filter(m => m.genre === genre && (!q || m.title.toLowerCase().includes(q)));
         if (!matches.length) return "";
-        const slice = matches.slice(0, ROW_LIMIT);
-
         return `
           <div class="genre-row">
             <div class="genre-row-head">
@@ -553,9 +433,9 @@
               <a class="see-all-link" href="genre.html?genre=${encodeURIComponent(genre)}">See All →</a>
             </div>
             <div class="row-grid-6">
-              ${slice.map(m => `
+              ${matches.slice(0, ROW_LIMIT).map(m => `
                 <article class="movie-card">
-                  <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Action}">
+                  <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Drama}">
                     <div class="poster-top">
                       <span class="tag">${m.genre}</span>
                       <span class="tag ${active ? "open" : ""}">${active ? "НЭЭЛТТЭЙ" : "БАГЦ"}</span>
@@ -564,9 +444,7 @@
                   </div>
                   <div class="movie-body">
                     <div class="movie-meta"><span>${m.year}</span><span>${m.duration}</span></div>
-                    <button class="${active ? "primary" : ""}" data-watch="${m.title}">
-                      ${active ? "Үзэх" : "Эрх авах"}
-                    </button>
+                    <button class="${active ? "primary" : ""}" data-watch="${m.title}">${active ? "Үзэх" : "Эрх авах"}</button>
                   </div>
                 </article>
               `).join("")}
@@ -574,10 +452,8 @@
           </div>
         `;
       }).join("");
-
       document.getElementById("genreRows").innerHTML = html || `<p style="color:var(--muted);">Кино олдсонгүй.</p>`;
     }
-
     function render() {
       const loggedIn = Boolean(session.contact);
       document.getElementById("memberBadge").textContent = loggedIn ? (session.name || session.contact) : "Зочин";
@@ -586,19 +462,25 @@
       renderGenreRows();
     }
 
+    const genreDropdownBtn = document.getElementById("genreDropdownBtn");
+    const genreMenu = document.getElementById("genreMenu");
+    genreDropdownBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      const open = genreMenu.hidden;
+      genreMenu.hidden = !open;
+      genreDropdownBtn.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("click", () => {
+      genreMenu.hidden = true;
+      genreDropdownBtn.setAttribute("aria-expanded", "false");
+    });
+
     document.getElementById("searchInput").addEventListener("input", renderGenreRows);
     document.getElementById("genreSelect").addEventListener("change", renderGenreRows);
-
     document.getElementById("openRegisterBtn").addEventListener("click", () => openAuth("register"));
     document.getElementById("openLoginBtn").addEventListener("click", () => {
-      if (session.contact) {
-        session = { contact: null, name: null, expiresAt: 0 };
-        saveSession();
-        render();
-        showToast("Системээс гарлаа.");
-      } else {
-        openAuth("login");
-      }
+      if (session.contact) { session = { contact: null, name: null, expiresAt: 0 }; saveSession(); render(); showToast("Системээс гарлаа."); }
+      else openAuth("login");
     });
     document.getElementById("tabLogin").addEventListener("click", () => openAuth("login"));
     document.getElementById("tabRegister").addEventListener("click", () => openAuth("register"));
@@ -610,84 +492,49 @@
       e.preventDefault();
       const name = document.getElementById("regName").value.trim();
       const contact = normalizeContact(document.getElementById("regContact").value);
-      const pw = document.getElementById("regPassword").value;
-      const pw2 = document.getElementById("regPassword2").value;
+      const pw = document.getElementById("regPassword").value, pw2 = document.getElementById("regPassword2").value;
       const errEl = document.getElementById("regError");
-
       if (pw !== pw2) { errEl.textContent = "Нууц үг хоорондоо таарахгүй байна."; return; }
       if (getUsers().some(u => u.contact === contact)) { errEl.textContent = "Энэ имэйл/дугаар бүртгэлтэй байна. Нэвтэрнэ үү."; return; }
-      pendingReg = { name, contact, password: pw };
-      openAuth("otp");
-      showToast("Баталгаажуулах код илгээгдлээ (demo: 123456).");
+      pendingReg = { name, contact, password: pw }; openAuth("otp"); showToast("Баталгаажуулах код илгээгдлээ (demo: 123456).");
     });
-
     document.getElementById("resendOtpBtn").addEventListener("click", () => {
-      if (!pendingReg) return;
-      document.getElementById("otpError").textContent = "";
-      startOtpTimer();
-      showToast("Код дахин илгээгдлээ (demo: 123456).");
+      if (!pendingReg) return; document.getElementById("otpError").textContent = ""; startOtpTimer(); showToast("Код дахин илгээгдлээ (demo: 123456).");
     });
-
     document.getElementById("otpForm").addEventListener("submit", e => {
       e.preventDefault();
       const errEl = document.getElementById("otpError");
       if (!pendingReg) { openAuth("register"); return; }
       if (Date.now() > otpDeadline) { errEl.textContent = "Кодын хугацаа дууссан. Дахин илгээнэ үү."; return; }
       if (document.getElementById("otpCode").value.trim() !== DEMO_OTP) { errEl.textContent = "Код буруу байна (demo код: 123456)."; return; }
-
       const users = getUsers();
       if (users.some(u => u.contact === pendingReg.contact)) { errEl.textContent = "Энэ хаяг аль хэдийн бүртгэгдсэн байна."; return; }
       const newUser = { ...pendingReg, verified: true, expiresAt: 0 };
-      users.push(newUser);
-      setUsers(users);
-      session = { contact: newUser.contact, name: newUser.name, expiresAt: 0 };
-      saveSession();
-      pendingReg = null;
-      document.getElementById("registerForm").reset();
-      closeAuth();
-      render();
+      users.push(newUser); setUsers(users);
+      session = { contact: newUser.contact, name: newUser.name, expiresAt: 0 }; saveSession();
+      pendingReg = null; document.getElementById("registerForm").reset(); closeAuth(); render();
       showToast(`Баталгаажлаа! Тавтай морил, ${session.name}.`);
     });
-
     document.getElementById("loginForm").addEventListener("submit", e => {
       e.preventDefault();
       const contact = normalizeContact(document.getElementById("loginContact").value);
       const pw = document.getElementById("loginPassword").value;
       const user = getUsers().find(u => u.contact === contact && u.password === pw);
-
-      if (!user) {
-        document.getElementById("loginError").textContent = "Бүртгэл эсвэл нууц үг буруу байна. Шинэ бол Бүртгүүлэх таб руу орно уу.";
-        return;
-      }
-      session = { contact: user.contact, name: user.name, expiresAt: user.expiresAt || 0 };
-      saveSession();
-      e.target.reset();
-      closeAuth();
-      render();
-      showToast(`${user.name || user.contact} хаягаар нэвтэрлээ.`);
+      if (!user) { document.getElementById("loginError").textContent = "Бүртгэл эсвэл нууц үг буруу байна. Шинэ бол Бүртгүүлэх таб руу орно уу."; return; }
+      session = { contact: user.contact, name: user.name, expiresAt: user.expiresAt || 0 }; saveSession();
+      e.target.reset(); closeAuth(); render(); showToast(`${user.name || user.contact} хаягаар нэвтэрлээ.`);
     });
-
     document.getElementById("genreRows").addEventListener("click", e => {
-      const title = e.target.dataset.watch;
-      if (!title) return;
-      if (hasAccess()) {
-        showToast(`"${title}" тоглуулж байна.`);
-      } else {
-        showToast("Багц сонгох хуудас руу шилжиж байна...");
-        window.location.href = "plans.html";
-      }
+      const title = e.target.dataset.watch; if (!title) return;
+      if (hasAccess()) showToast(`"${title}" тоглуулж байна.`);
+      else { showToast("Багц сонгох хуудас руу шилжиж байна..."); window.location.href = "plans.html"; }
     });
-
     window.addEventListener("storage", e => {
       if (e.key === MOVIES_KEY) { buildCollage(); renderGenreRows(); }
-      if (e.key === SESSION_KEY) {
-        session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
-        render();
-      }
+      if (e.key === SESSION_KEY) { session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 }); render(); }
     });
 
-    buildCollage();
-    render();
+    buildCollage(); render();
   </script>
 </body>
 </html>
