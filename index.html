@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Кино Сан</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='30'%3EKS%3C/text%3E%3C/svg%3E" />
   <style>
+    :root {
       --bg: #0f1117;
       --card: #181b24;
       --text: #f3f4f6;
@@ -23,21 +25,32 @@
       position: sticky;
       top: 0;
       z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 28px;
       background: rgba(15, 17, 23, 0.92);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
-      display: flex;
-      gap: 16px;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
     }
-    .logo {
-      font-size: 1.35rem;
-      font-weight: 700;
-      color: var(--accent);
-      letter-spacing: 0.5px;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      font-size: 1.15rem;
+    }
+    .brand-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.9rem;
     }
     .controls {
       display: flex;
@@ -49,155 +62,102 @@
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 8px 12px;
+      padding: 9px 12px;
       font-size: 0.95rem;
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
     }
     main {
-      max-width: 1200px;
-      margin: 28px auto;
-      padding: 0 24px;
+      max-width: 1120px;
+      margin: 32px auto;
+      padding: 0 28px;
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 20px;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 22px;
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
       overflow: hidden;
-      cursor: pointer;
-      transition: transform 0.2s ease, border-color 0.2s ease;
+      transition: transform 0.18s ease, border-color 0.18s ease;
     }
     .card:hover {
       transform: translateY(-4px);
       border-color: var(--accent);
     }
     .poster {
-      width: 100%;
-      aspect-ratio: 2 / 3;
-      object-fit: cover;
-      background: #232734;
-      display: block;
+      height: 310px;
+      display: grid;
+      place-items: center;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(160deg, #22283a, #11141c);
     }
-    .card-body { padding: 12px; }
-    .title { font-weight: 600; font-size: 1rem; margin-bottom: 4px; }
-    .meta { color: var(--muted); font-size: 0.85rem; display: flex; justify-content: space-between; }
-
-    /* Modal */
-    .modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.78);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 50;
+    .card-body {
+      padding: 14px 16px;
     }
-    .modal.open { display: flex; }
-    .modal-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      max-width: 640px;
-      width: 100%;
-      padding: 22px;
-      position: relative;
+    .title {
+      font-weight: 700;
+      font-size: 1.05rem;
+      margin-bottom: 6px;
     }
-    .close-btn {
-      position: absolute;
-      top: 14px;
-      right: 14px;
-      background: var(--border);
-      color: var(--text);
-      border: none;
-      border-radius: 8px;
-      padding: 6px 12px;
-      cursor: pointer;
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 0.9rem;
     }
-    .modal h2 { margin-bottom: 8px; }
-    .modal p { color: var(--muted); margin-top: 10px; }
   </style>
 </head>
 <body>
   <header>
-    <div class="logo">КИНО САН</div>
+    <div class="brand">
+      <span class="brand-badge">KS</span>
+      <span>КИНО САН</span>
+    </div>
     <div class="controls">
-      <input id="searchInput" type="search" placeholder="Кино хайх..." />
-      <select id="genreSelect">
+      <input id="search" type="search" placeholder="Кино хайх..." />
+      <select id="genre">
         <option value="all">Бүх төрөл</option>
-        <option value="action">Тулаант</option>
-        <option value="drama">Драм</option>
-        <option value="sci-fi">Шинжлэх ухаан</option>
+        <option value="Action">Action</option>
+        <option value="Drama">Drama</option>
+        <option value="Sci-Fi">Sci-Fi</option>
       </select>
     </div>
   </header>
 
   <main>
-    <div id="movieGrid" class="grid"></div>
+    <div id="grid" class="grid"></div>
   </main>
-
-  <div id="movieModal" class="modal" aria-hidden="true">
-    <div class="modal-box">
-      <button id="closeModal" class="close-btn">Хаах</button>
-      <h2 id="modalTitle"></h2>
-      <div id="modalMeta" class="meta"></div>
-      <p id="modalDesc"></p>
-    </div>
-  </div>
 
   <script>
     const movies = [
-      {
-        id: 1,
-        title: "Шөнийн Хурд",
-        year: 2025,
-        rating: "8.2",
-        genre: "action",
-        poster: "https://via.placeholder.com/400x600/1f2433/ffffff?text=Action",
-        desc: "Хотын шөнийн гудамжинд өрнөх хурд, эрсдэл дүүрэн түүх."
-      },
-      {
-        id: 2,
-        title: "Намрын Захидал",
-        year: 2024,
-        rating: "8.7",
-        genre: "drama",
-        poster: "https://via.placeholder.com/400x600/2a2433/ffffff?text=Drama",
-        desc: "Урт хугацааны дараа уулзаж буй хоёр хүний нам гүм дурсамж."
-      },
-      {
-        id: 3,
-        title: "Сарны Тойрог",
-        year: 2026,
-        rating: "8.5",
-        genre: "sci-fi",
-        poster: "https://via.placeholder.com/400x600/182a33/ffffff?text=Sci-Fi",
-        desc: "Сансрын станцын багийнхны өмнө тулгарсан тайлагдашгүй дохио."
-      }
+      { title: "Шөнийн Хурд", year: 2025, genre: "Action", rating: "8.2" },
+      { title: "Намрын Захидал", year: 2024, genre: "Drama", rating: "8.7" },
+      { title: "Сарны Тойрог", year: 2026, genre: "Sci-Fi", rating: "8.5" }
     ];
 
-    const grid = document.getElementById("movieGrid");
-    const searchInput = document.getElementById("searchInput");
-    const genreSelect = document.getElementById("genreSelect");
-    const modal = document.getElementById("movieModal");
-    const closeModal = document.getElementById("closeModal");
+    const grid = document.getElementById("grid");
+    const search = document.getElementById("search");
+    const genre = document.getElementById("genre");
 
-    function renderMovies() {
-      const q = searchInput.value.trim().toLowerCase();
-      const genre = genreSelect.value;
+    function render() {
+      const q = search.value.trim().toLowerCase();
+      const g = genre.value;
+      const list = movies.filter(m =>
+        (g === "all" || m.genre === g) &&
+        m.title.toLowerCase().includes(q)
+      );
 
-      const filtered = movies.filter(m => {
-        const matchesTitle = m.title.toLowerCase().includes(q);
-        const matchesGenre = genre === "all" || m.genre === genre;
-        return matchesTitle && matchesGenre;
-      });
-
-      grid.innerHTML = filtered.map(m => `
-        <article class="card" data-id="${m.id}">
-          <img class="poster" src="${m.poster}" alt="${m.title}" />
+      grid.innerHTML = list.map(m => `
+        <article class="card">
+          <div class="poster">${m.genre}</div>
           <div class="card-body">
             <div class="title">${m.title}</div>
             <div class="meta">
@@ -206,30 +166,12 @@
             </div>
           </div>
         </article>
-      `).join("") || "<p>Тохирох кино олдсонгүй.</p>";
+      `).join("");
     }
 
-    grid.addEventListener("click", e => {
-      const card = e.target.closest(".card");
-      if (!card) return;
-      const movie = movies.find(m => m.id === Number(card.dataset.id));
-      if (!movie) return;
-
-      document.getElementById("modalTitle").textContent = movie.title;
-      document.getElementById("modalMeta").textContent = `${movie.year} • ${movie.genre} • ★ ${movie.rating}`;
-      document.getElementById("modalDesc").textContent = movie.desc;
-      modal.classList.add("open");
-    });
-
-    closeModal.addEventListener("click", () => modal.classList.remove("open"));
-    modal.addEventListener("click", e => {
-      if (e.target === modal) modal.classList.remove("open");
-    });
-
-    searchInput.addEventListener("input", renderMovies);
-    genreSelect.addEventListener("change", renderMovies);
-
-    renderMovies();
+    search.addEventListener("input", render);
+    genre.addEventListener("change", render);
+    render();
   </script>
 </body>
 </html>
