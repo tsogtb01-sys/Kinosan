@@ -3,111 +3,342 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Кино Сан — Админ нэвтрэлт</title>
+  <title>Кино Сан — Админ самбар</title>
   <style>
-    :root { --bg:#090b10; --card:#131823; --text:#f5f7fb; --muted:#9aa4b5; --accent:#e50914; --border:rgba(255,255,255,0.12); }
-    * { box-sizing:border-box; margin:0; padding:0; }
-    [hidden] { display:none !important; }
-    body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:32px 20px; }
-    .wrap { max-width:960px; margin:0 auto; display:grid; gap:20px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:22px; display:grid; gap:14px; }
-    .row-between { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
-    input, select, button { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
-    button { cursor:pointer; font-weight:700; }
-    button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-    button.danger { border-color:rgba(248,113,113,0.45); color:#fca5a5; }
-    .grid-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-    table { width:100%; border-collapse:collapse; font-size:0.9rem; }
-    th, td { text-align:left; padding:10px; border-bottom:1px solid var(--border); }
+    :root {
+      --bg: #090b10;
+      --surface: #121722;
+      --card: #161c2a;
+      --text: #f5f7fb;
+      --muted: #9aa4b5;
+      --accent: #e50914;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 28px 18px 72px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1140px; margin: 0 auto; display: grid; gap: 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      display: grid;
+      gap: 14px;
+    }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, select, textarea, button {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    button { cursor: pointer; font-weight: 700; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.active-tab { background: #fff; color: #090b10; border-color: #fff; }
+    button.danger { border-color: rgba(248, 113, 113, 0.45); color: #fca5a5; }
+    button.small { padding: 6px 10px; font-size: 0.82rem; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .kpi span { color: var(--muted); font-size: 0.84rem; }
+    .kpi strong { display: block; font-size: 1.45rem; margin-top: 6px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .span-2 { grid-column: span 2; }
+    @media (max-width: 640px) { .span-2 { grid-column: span 1; } }
+
+    .file-drop {
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      padding: 14px;
+      background: var(--surface);
+      display: grid;
+      gap: 8px;
+    }
+    .file-meta { color: var(--muted); font-size: 0.85rem; }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+    }
+    .pill.paid { color: #86efac; border-color: rgba(34, 197, 94, 0.45); background: rgba(34, 197, 94, 0.12); }
+    .pill.pending { color: #fde68a; border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); }
+    .pill.refunded { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .table-wrap { overflow-x: auto; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 50;
+      background: var(--surface); border: 1px solid rgba(229, 9, 20, 0.55);
+      padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <form id="gate" class="card" style="max-width:420px;margin:56px auto;width:100%;">
       <h2>Админ нэвтрэх</h2>
-      <p style="color:var(--muted);font-size:0.9rem;">Demo нэвтрэлт — жинхэнэ хамгаалалтад сервер дээр role шалгана.</p>
+      <p style="color:var(--muted);font-size:0.9rem;">Demo нэвтрэлт — бодит хамгаалалтад сервер дээр role шалгана.</p>
       <input id="adminEmail" type="email" placeholder="admin@example.com" required />
       <input id="adminPin" type="password" placeholder="Нууц код (demo: 2026)" required />
       <button type="submit" class="primary">Нэвтрэх</button>
-      <p id="gateMsg" style="color:#f87171;font-size:0.88rem;"></p>
+      <p id="gateMsg" style="color:var(--danger);font-size:0.88rem;"></p>
     </form>
 
-    <div id="panel" hidden style="display:grid;gap:20px;">
+    <div id="panel" hidden class="wrap">
       <div class="card row-between">
         <div>
           <h2>Админ самбар</h2>
           <p id="adminWho" style="color:var(--muted);font-size:0.9rem;"></p>
         </div>
-        <button id="adminLogoutBtn">Гарах</button>
-      </div>
-
-      <div class="card row-between">
-        <div>
-          <div style="color:var(--muted);font-size:0.85rem;">Одоогийн хэрэглэгчийн эрх</div>
-          <div id="memberStatus" style="font-weight:700;margin-top:4px;">—</div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button data-extend="30">+30 хоног</button>
-          <button data-extend="90">+90 хоног</button>
-          <button class="danger" data-extend="0">Цуцлах</button>
+        <div class="tabs">
+          <button class="active-tab" data-tab="dashboard">Dashboard</button>
+          <button data-tab="movies">Кино нэмэх &amp; Файл</button>
+          <button data-tab="finance">Санхүү шалгах</button>
+          <button id="adminLogoutBtn">Гарах</button>
         </div>
       </div>
 
-      <div class="card">
-        <h3>Кино нэмэх &amp; удирдах</h3>
-        <form id="movieForm" class="grid-form">
-          <input id="title" placeholder="Киноны нэр" required />
-          <select id="genre">
-            <option value="Action">Action</option>
-            <option value="Drama">Drama</option>
-            <option value="Sci-Fi">Sci-Fi</option>
-          </select>
-          <input id="year" type="number" value="2026" required />
-          <input id="duration" value="2ц 00м" required />
-          <button class="primary" type="submit">Хадгалах</button>
-        </form>
-        <table>
-          <thead><tr><th>Нэр</th><th>Жанр</th><th>Он</th><th>Хугацаа</th><th></th></tr></thead>
-          <tbody id="movieRows"></tbody>
-        </table>
-      </div>
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard" class="wrap">
+        <div class="kpis">
+          <div class="kpi"><span>Нийт кино</span><strong id="kpiMovies">0</strong></div>
+          <div class="kpi"><span>Идэвхтэй гишүүнчлэл</span><strong id="kpiActiveSubs">0</strong></div>
+          <div class="kpi"><span>Баталгаажсан орлого</span><strong id="kpiRevenue">0₮</strong></div>
+          <div class="kpi"><span>Хүлээгдэж буй төлбөр</span><strong id="kpiPending">0₮</strong></div>
+        </div>
+
+        <div class="card row-between">
+          <div>
+            <div style="color:var(--muted);font-size:0.85rem;">Хэрэглэгчийн эрхийн удирдлага</div>
+            <div id="memberStatus" style="font-weight:700;margin-top:4px;">—</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="small" data-extend="30">+30 хоног</button>
+            <button class="small" data-extend="90">+90 хоног</button>
+            <button class="small" data-extend="180">+180 хоног</button>
+            <button class="small" data-extend="365">+365 хоног</button>
+            <button class="small danger" data-extend="0">Цуцлах</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MOVIES + FILE UPLOAD -->
+      <section id="tab-movies" class="wrap" hidden>
+        <div class="card">
+          <h3>Шинэ кино нэмэх</h3>
+          <form id="movieForm" class="form-grid">
+            <input id="mTitle" placeholder="Киноны нэр" required />
+            <input id="mAuthor" placeholder="Зохиолч / Найруулагчийн нэр" required />
+            <select id="mGenre">
+              <option value="Action">Action</option>
+              <option value="Drama">Drama</option>
+              <option value="Sci-Fi">Sci-Fi</option>
+            </select>
+            <input id="mYear" type="number" min="1900" max="2035" value="2026" required />
+            <input id="mDuration" placeholder="Цаг, хугацаа (ж: 2ц 04м)" value="2ц 04м" required />
+            <input id="mVideoUrl" placeholder="Видео холбоос (заавал биш)" />
+
+            <div class="file-drop span-2">
+              <label for="mVideoFile" style="font-weight:700;font-size:0.9rem;">Видео файл оруулах (MP4 / MKV / MOV)</label>
+              <input id="mVideoFile" type="file" accept="video/*" />
+              <div id="videoFileInfo" class="file-meta">Файл сонгогдоогүй байна.</div>
+            </div>
+
+            <div class="file-drop span-2">
+              <label for="mPosterFile" style="font-weight:700;font-size:0.9rem;">Постер зураг оруулах (JPG / PNG / WEBP)</label>
+              <input id="mPosterFile" type="file" accept="image/*" />
+              <div id="posterFileInfo" class="file-meta">Постер сонгогдоогүй байна.</div>
+            </div>
+
+            <div class="span-2" style="display:flex;justify-content:flex-end;">
+              <button class="primary" type="submit">Кино хадгалах</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Бүртгэгдсэн кинонууд</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Нэр</th>
+                  <th>Зохиолч</th>
+                  <th>Жанр</th>
+                  <th>Он</th>
+                  <th>Хугацаа</th>
+                  <th>Файл</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="movieRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: FINANCE CHECK -->
+      <section id="tab-finance" class="wrap" hidden>
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <h3>Санхүү &amp; Төлбөр шалгах</h3>
+              <p style="color:var(--muted);font-size:0.88rem;">Гүйлгээний төлөвийг шалгаж баталгаажуулахад хэрэглэгчийн эрх сунгагдана.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <select id="txFilter">
+                <option value="all">Бүх төлөв</option>
+                <option value="paid">Баталгаажсан</option>
+                <option value="pending">Хүлээгдэж буй</option>
+                <option value="refunded">Буцаасан</option>
+              </select>
+              <button id="addDemoTxBtn" class="primary small">+ Гүйлгээ бүртгэх</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Гүйлгээ ID</th>
+                  <th>Хэрэглэгч</th>
+                  <th>Багц</th>
+                  <th>Дүн</th>
+                  <th>Огноо</th>
+                  <th>Төлөв</th>
+                  <th>Үйлдэл</th>
+                </tr>
+              </thead>
+              <tbody id="txRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
+
+  <div id="toast" class="toast" hidden></div>
 
   <script>
     const ADMIN_KEY = "kinosan_admin_auth_v1";
     const SESSION_KEY = "kinosan_member_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
+    const TX_KEY = "kinosan_finance_tx_v1";
 
     const DEFAULT_MOVIES = [
-      { title: "Шөнийн Хурд", genre: "Action", year: 2025, duration: "2ц 04м" },
-      { title: "Галт Зам", genre: "Action", year: 2024, duration: "1ц 56м" },
-      { title: "Намрын Захидал", genre: "Drama", year: 2024, duration: "2ц 11м" },
-      { title: "Зүрхний Сонголт", genre: "Drama", year: 2025, duration: "1ц 48м" },
-      { title: "Сарны Тойрог", genre: "Sci-Fi", year: 2026, duration: "2ц 19м" },
-      { title: "Хоосон Орон Зай", genre: "Sci-Fi", year: 2025, duration: "1ц 52м" }
+      { title: "Шөнийн Хурд", author: "Б. Тэмүүлэн", genre: "Action", year: 2025, duration: "2ц 04м", fileName: "night-speed.mp4" },
+      { title: "Намрын Захидал", author: "Э. Саран", genre: "Drama", year: 2024, duration: "2ц 11м", fileName: "autumn-letter.mp4" }
     ];
+
+    const DEFAULT_TX = [
+      { id: "TX-1001", user: "user1@demo.mn", plan: "3 сар", days: 90, amount: 52900, date: "2026-12-20", status: "paid" },
+      { id: "TX-1002", user: "99112233", plan: "1 сар", days: 30, amount: 19900, date: "2026-12-25", status: "pending" },
+      { id: "TX-1003", user: "user2@demo.mn", plan: "6 сар", days: 180, amount: 96900, date: "2026-12-26", status: "refunded" }
+    ];
+
+    let toastTimer = null;
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+    }
 
     const getMovies = () => JSON.parse(localStorage.getItem(MOVIES_KEY) || "null") || DEFAULT_MOVIES;
     const setMovies = list => localStorage.setItem(MOVIES_KEY, JSON.stringify(list));
+    const getTx = () => JSON.parse(localStorage.getItem(TX_KEY) || "null") || DEFAULT_TX;
+    const setTx = list => localStorage.setItem(TX_KEY, JSON.stringify(list));
+    const getSession = () => JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || { contact: null, expiresAt: 0 };
+    const setSession = s => localStorage.setItem(SESSION_KEY, JSON.stringify(s));
 
-    function renderMemberStatus() {
-      const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || { contact: null, expiresAt: 0 };
-      const active = Date.now() < s.expiresAt;
-      const who = s.contact || "Зочин";
+    function extendMemberDays(days) {
+      const s = getSession();
+      if (!s.contact) s.contact = "member@demo.mn";
+      s.expiresAt = days === 0 ? 0 : Math.max(Date.now(), s.expiresAt || 0) + days * 86400000;
+      setSession(s);
+    }
+
+    function renderDashboard() {
+      const movies = getMovies();
+      const tx = getTx();
+      const s = getSession();
+      const active = Date.now() < (s.expiresAt || 0);
+      const paidSum = tx.filter(t => t.status === "paid").reduce((a, b) => a + b.amount, 0);
+      const pendingSum = tx.filter(t => t.status === "pending").reduce((a, b) => a + b.amount, 0);
+
+      document.getElementById("kpiMovies").textContent = movies.length;
+      document.getElementById("kpiActiveSubs").textContent = active ? 1 : 0;
+      document.getElementById("kpiRevenue").textContent = `${paidSum.toLocaleString()}₮`;
+      document.getElementById("kpiPending").textContent = `${pendingSum.toLocaleString()}₮`;
+
       document.getElementById("memberStatus").textContent = active
-        ? `${who} — ${new Date(s.expiresAt).toLocaleDateString("mn-MN")} хүртэл идэвхтэй`
-        : `${who} — идэвхгүй`;
+        ? `${s.contact} — ${new Date(s.expiresAt).toLocaleDateString("mn-MN")} хүртэл идэвхтэй`
+        : `${s.contact || "Зочин"} — идэвхгүй`;
     }
 
     function renderMovies() {
       const list = getMovies();
       document.getElementById("movieRows").innerHTML = list.map((m, i) => `
         <tr>
-          <td>${m.title}</td><td>${m.genre}</td><td>${m.year}</td><td>${m.duration}</td>
-          <td><button class="danger" data-del="${i}">Устгах</button></td>
+          <td><strong>${m.title}</strong></td>
+          <td>${m.author || "—"}</td>
+          <td>${m.genre}</td>
+          <td>${m.year}</td>
+          <td>${m.duration || "—"}</td>
+          <td style="color:var(--muted);font-size:0.83rem;">${m.fileName || m.videoUrl || "—"}</td>
+          <td><button class="danger small" data-del-movie="${i}">Устгах</button></td>
         </tr>
       `).join("");
+    }
+
+    function renderFinance() {
+      const filter = document.getElementById("txFilter").value;
+      const list = getTx().filter(t => filter === "all" || t.status === filter);
+      const label = { paid: "Баталгаажсан", pending: "Хүлээгдэж буй", refunded: "Буцаасан" };
+
+      document.getElementById("txRows").innerHTML = list.map(t => `
+        <tr>
+          <td>${t.id}</td>
+          <td>${t.user}</td>
+          <td>${t.plan}</td>
+          <td>${t.amount.toLocaleString()}₮</td>
+          <td>${t.date}</td>
+          <td><span class="pill ${t.status}">${label[t.status]}</span></td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${t.status !== "paid" ? `<button class="primary small" data-tx-action="paid" data-tx-id="${t.id}">Батлах</button>` : ""}
+            ${t.status !== "refunded" ? `<button class="danger small" data-tx-action="refunded" data-tx-id="${t.id}">Буцаах</button>` : ""}
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" style="color:var(--muted);">Гүйлгээ олдсонгүй.</td></tr>`;
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderMovies();
+      renderFinance();
     }
 
     function syncAuth() {
@@ -116,8 +347,7 @@
       document.getElementById("panel").hidden = !auth;
       if (auth) {
         document.getElementById("adminWho").textContent = `Нэвтэрсэн: ${auth.email}`;
-        renderMemberStatus();
-        renderMovies();
+        renderAll();
       }
     }
 
@@ -139,38 +369,107 @@
       syncAuth();
     });
 
-    document.getElementById("panel").addEventListener("click", e => {
-      const days = e.target.dataset.extend;
-      if (days !== undefined) {
-        const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || { contact: "member@demo.mn", expiresAt: 0 };
-        const d = Number(days);
-        s.expiresAt = d === 0 ? 0 : Math.max(Date.now(), s.expiresAt) + d * 86400000;
-        localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-        renderMemberStatus();
-      }
-      const del = e.target.dataset.del;
-      if (del !== undefined) {
-        const list = getMovies();
-        list.splice(Number(del), 1);
-        setMovies(list);
-        renderMovies();
-      }
+    document.querySelectorAll(".tabs [data-tab]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tabs [data-tab]").forEach(b => b.classList.remove("active-tab"));
+        btn.classList.add("active-tab");
+        const tab = btn.dataset.tab;
+        document.getElementById("tab-dashboard").hidden = tab !== "dashboard";
+        document.getElementById("tab-movies").hidden = tab !== "movies";
+        document.getElementById("tab-finance").hidden = tab !== "finance";
+      });
+    });
+
+    document.getElementById("mVideoFile").addEventListener("change", e => {
+      const f = e.target.files?.[0];
+      document.getElementById("videoFileInfo").textContent = f
+        ? `Сонгосон: ${f.name} (${(f.size / (1024 * 1024)).toFixed(1)} MB)`
+        : "Файл сонгогдоогүй байна.";
+    });
+
+    document.getElementById("mPosterFile").addEventListener("change", e => {
+      const f = e.target.files?.[0];
+      document.getElementById("posterFileInfo").textContent = f
+        ? `Постер: ${f.name} (${(f.size / 1024).toFixed(0)} KB)`
+        : "Постер сонгогдоогүй байна.";
     });
 
     document.getElementById("movieForm").addEventListener("submit", e => {
       e.preventDefault();
+      const videoFile = document.getElementById("mVideoFile").files?.[0];
+      const posterFile = document.getElementById("mPosterFile").files?.[0];
       const list = getMovies();
       list.unshift({
-        title: document.getElementById("title").value.trim(),
-        genre: document.getElementById("genre").value,
-        year: Number(document.getElementById("year").value),
-        duration: document.getElementById("duration").value.trim()
+        title: document.getElementById("mTitle").value.trim(),
+        author: document.getElementById("mAuthor").value.trim(),
+        genre: document.getElementById("mGenre").value,
+        year: Number(document.getElementById("mYear").value),
+        duration: document.getElementById("mDuration").value.trim(),
+        videoUrl: document.getElementById("mVideoUrl").value.trim(),
+        fileName: videoFile ? videoFile.name : "",
+        posterName: posterFile ? posterFile.name : ""
       });
       setMovies(list);
       e.target.reset();
-      document.getElementById("year").value = 2026;
-      document.getElementById("duration").value = "2ц 00м";
-      renderMovies();
+      document.getElementById("mYear").value = 2026;
+      document.getElementById("mDuration").value = "2ц 04м";
+      document.getElementById("videoFileInfo").textContent = "Файл сонгогдоогүй байна.";
+      document.getElementById("posterFileInfo").textContent = "Постер сонгогдоогүй байна.";
+      renderAll();
+      toast("Кино бүртгэгдлээ.");
+    });
+
+    document.getElementById("movieRows").addEventListener("click", e => {
+      const idx = e.target.dataset.delMovie;
+      if (idx === undefined) return;
+      const list = getMovies();
+      list.splice(Number(idx), 1);
+      setMovies(list);
+      renderAll();
+      toast("Кино устгагдлаа.");
+    });
+
+    document.getElementById("tab-dashboard").addEventListener("click", e => {
+      const days = e.target.dataset.extend;
+      if (days === undefined) return;
+      extendMemberDays(Number(days));
+      renderDashboard();
+      toast("Хэрэглэгчийн эрх шинэчлэгдлээ.");
+    });
+
+    document.getElementById("txFilter").addEventListener("change", renderFinance);
+
+    document.getElementById("addDemoTxBtn").addEventListener("click", () => {
+      const tx = getTx();
+      const num = 1000 + tx.length + 1;
+      tx.unshift({
+        id: `TX-${num}`,
+        user: `member${num}@demo.mn`,
+        plan: "1 сар",
+        days: 30,
+        amount: 19900,
+        date: new Date().toISOString().slice(0, 10),
+        status: "pending"
+      });
+      setTx(tx);
+      renderAll();
+      toast("Шинэ төлбөрийн хүсэлт нэмэгдлээ.");
+    });
+
+    document.getElementById("txRows").addEventListener("click", e => {
+      const id = e.target.dataset.txId;
+      const action = e.target.dataset.txAction;
+      if (!id || !action) return;
+      const tx = getTx();
+      const item = tx.find(t => t.id === id);
+      if (!item) return;
+      item.status = action;
+      if (action === "paid") {
+        extendMemberDays(item.days || 30);
+      }
+      setTx(tx);
+      renderAll();
+      toast(`Гүйлгээ ${id} шинэчлэгдлээ.`);
     });
 
     syncAuth();
