@@ -144,13 +144,6 @@
         linear-gradient(90deg, rgba(9,11,16,0.97) 0%, rgba(9,11,16,0.84) 48%, rgba(9,11,16,0.38) 100%);
     }
     .hero-inner { position: relative; z-index: 2; max-width: 600px; }
-    .hero-kicker {
-      display: inline-flex; align-items: center; gap: 8px;
-      font-size: 0.82rem; color: #fca5a5;
-      background: rgba(229, 9, 20, 0.14);
-      border: 1px solid rgba(229, 9, 20, 0.35);
-      padding: 5px 12px; border-radius: 999px; margin-bottom: 16px;
-    }
     .hero h1 { font-size: clamp(2.2rem, 4.6vw, 3.6rem); line-height: 1.08; margin-bottom: 16px; }
     .hero p { color: #cbd3e1; font-size: 1.03rem; margin-bottom: 26px; }
     .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -158,7 +151,7 @@
     .hero-cta button { padding: 12px 24px; font-size: 0.96rem; }
 
     main { max-width: 1280px; margin: 0 auto; padding: 54px 24px 88px; }
-    section { margin-bottom: 56px; }
+    section { margin-bottom: 40px; }
     .section-head {
       display: flex; align-items: flex-end; justify-content: space-between;
       gap: 14px; flex-wrap: wrap; margin-bottom: 20px;
@@ -166,7 +159,6 @@
     .section-head h2 { font-size: 1.4rem; }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-    /* 6 per row, 4 rows initially = 24 cards */
     .catalog-grid {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -180,11 +172,7 @@
       .nav-pills { display: none; }
     }
 
-    .see-all-wrap {
-      display: flex;
-      justify-content: center;
-      margin-top: 26px;
-    }
+    .see-all-wrap { display: flex; justify-content: center; margin-top: 26px; }
     .see-all-btn {
       padding: 11px 28px;
       font-size: 0.92rem;
@@ -226,24 +214,6 @@
     .movie-body { padding: 10px; display: grid; gap: 8px; }
     .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
     .movie-body button { padding: 6px 10px; font-size: 0.8rem; }
-
-    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
-    .plan {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 18px;
-    }
-    .plan.featured {
-      border-color: var(--accent);
-      background: linear-gradient(180deg, rgba(229, 9, 20, 0.12), var(--surface) 48%);
-    }
-    .plan .price { font-size: 1.75rem; font-weight: 800; margin: 6px 0; }
-    .plan ul { list-style: none; color: var(--muted); font-size: 0.9rem; display: grid; gap: 7px; }
 
     .backdrop {
       position: fixed; inset: 0; z-index: 60;
@@ -295,7 +265,7 @@
     <nav class="nav-pills" aria-label="Үндсэн цэс">
       <a class="active" href="#top">Нүүр</a>
       <a href="#catalog">Кино сан</a>
-      <a href="#plans">Багц</a>
+      <a href="plans.html">Багц</a>
     </nav>
     <div class="right-actions">
       <span id="memberBadge" style="font-size:0.84rem;color:var(--muted);">Зочин</span>
@@ -307,11 +277,10 @@
   <section id="top" class="hero">
     <div class="collage" id="collage"></div>
     <div class="hero-inner">
-      <div class="hero-kicker">1 · 3 · 6 · 12 САРЫН НЭГДСЭН ЭРХ</div>
       <h1>Хязгааргүй кино, цуврал өндөр чанараар</h1>
       <p>Бүртгүүлээд багцаа идэвхжүүлсэн бол бүх киног нэмэлт төлбөргүй үзнэ. Хугацаа дуусахад дахин сунгана.</p>
       <div class="hero-cta">
-        <a href="#plans"><button class="accent">Одоо эхлэх</button></a>
+        <a href="plans.html"><button class="accent">Одоо эхлэх</button></a>
         <a href="#catalog"><button>Кино сан үзэх</button></a>
       </div>
     </div>
@@ -341,16 +310,6 @@
       <div class="see-all-wrap" id="seeAllWrap">
         <button id="seeAllBtn" class="see-all-btn" type="button">Бүгдийг харах (See All)</button>
       </div>
-    </section>
-
-    <section id="plans">
-      <div class="section-head">
-        <div>
-          <h2>Гишүүнчлэлийн багц</h2>
-          <p id="passInfo" style="color:var(--muted);font-size:0.92rem;">Эрх идэвхгүй байна.</p>
-        </div>
-      </div>
-      <div id="plansGrid" class="plans"></div>
     </section>
   </main>
 
@@ -405,15 +364,7 @@
   <div id="toast" class="toast" hidden></div>
 
   <script>
-    const PLANS = [
-      { id: "1m", label: "1 сар", days: 30, price: 19900, desc: "30 хоног бүх кино" },
-      { id: "3m", label: "3 сар", days: 90, price: 52900, desc: "11% хэмнэнэ" },
-      { id: "6m", label: "6 сар", days: 180, price: 96900, desc: "19% хэмнэнэ", featured: true },
-      { id: "12m", label: "12 сар", days: 365, price: 169000, desc: "29% хэмнэнэ" }
-    ];
-
-    const INITIAL_VISIBLE = 24; // 6 per row × 4 rows
-
+    const INITIAL_VISIBLE = 24;
     const DEFAULT_MOVIES = [
       { title: "Шөнийн Хурд", genre: "Action", year: 2026, duration: "2ц 04м" },
       { title: "Галт Зам", genre: "Action", year: 2025, duration: "1ц 56м" },
@@ -439,7 +390,6 @@
       { title: "Наран Цэцэг", genre: "Drama", year: 2026, duration: "1ц 49м" },
       { title: "Хурдны Хязгаар", genre: "Action", year: 2025, duration: "1ц 57м" },
       { title: "Цасан Доорх Дурсамж", genre: "Drama", year: 2024, duration: "2ц 14м" },
-      // 24-өөс хойш (See All дарахад гарч ирэх)
       { title: "Шинэ Гараг", genre: "Sci-Fi", year: 2026, duration: "2ц 17м" },
       { title: "Босогчид", genre: "Action", year: 2025, duration: "2ц 02м" },
       { title: "Өглөөний Нар", genre: "Drama", year: 2024, duration: "1ц 46м" },
@@ -569,27 +519,6 @@
       }).join("");
     }
 
-    function renderPlans() {
-      const active = hasAccess();
-      document.getElementById("passInfo").textContent = active
-        ? `Идэвхтэй эрх: ${new Date(session.expiresAt).toLocaleDateString("mn-MN")} хүртэл бүх кино нээлттэй.`
-        : "Бүртгүүлж нэвтэрсний дараа багц идэвхжүүлбэл бүх кино нэмэлт төлбөргүй нээгдэнэ.";
-
-      document.getElementById("plansGrid").innerHTML = PLANS.map(p => `
-        <div class="plan ${p.featured ? "featured" : ""}">
-          <div>
-            <div style="color:var(--muted);font-size:0.88rem;">${p.label}ын эрх</div>
-            <div class="price">${p.price.toLocaleString()}₮</div>
-            <ul>
-              <li>• Бүх кино, цуврал хязгааргүй</li>
-              <li>• ${p.desc}</li>
-            </ul>
-          </div>
-          <button class="accent" data-plan="${p.id}">Сонгох</button>
-        </div>
-      `).join("");
-    }
-
     function renderCatalog() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const selectedGenre = document.getElementById("genreSelect").value;
@@ -643,7 +572,6 @@
       document.getElementById("memberBadge").textContent = loggedIn ? (session.name || session.contact) : "Зочин";
       document.getElementById("openRegisterBtn").hidden = loggedIn;
       document.getElementById("openLoginBtn").textContent = loggedIn ? "Гарах" : "Нэвтрэх";
-      renderPlans();
       renderCatalog();
     }
 
@@ -730,37 +658,14 @@
       showToast(`${user.name || user.contact} хаягаар нэвтэрлээ.`);
     });
 
-    document.getElementById("plansGrid").addEventListener("click", e => {
-      const id = e.target.dataset.plan;
-      if (!id) return;
-      if (!session.contact) {
-        openAuth("register");
-        showToast("Эхлээд бүртгүүлж кодоо баталгаажуулна уу.");
-        return;
-      }
-      const plan = PLANS.find(p => p.id === id);
-      const base = Math.max(Date.now(), session.expiresAt || 0);
-      session.expiresAt = base + plan.days * 86400000;
-      saveSession();
-
-      const users = getUsers();
-      const idx = users.findIndex(u => u.contact === session.contact);
-      if (idx !== -1) {
-        users[idx].expiresAt = session.expiresAt;
-        setUsers(users);
-      }
-      render();
-      showToast(`${plan.label}ын эрх идэвхжлээ.`);
-    });
-
     document.getElementById("catalogGrid").addEventListener("click", e => {
       if (e.target.dataset.watch === undefined) return;
       if (hasAccess()) {
         const title = e.target.closest(".movie-card")?.querySelector(".poster-title")?.textContent || "Кино";
         showToast(`"${title}" тоглуулж байна.`);
       } else {
-        document.getElementById("plans").scrollIntoView({ behavior: "smooth" });
-        showToast("Бүх киног үзэхийн тулд багц сонгоно уу.");
+        showToast("Багц сонгох хуудас руу шилжиж байна...");
+        window.location.href = "plans.html";
       }
     });
 
