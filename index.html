@@ -27,14 +27,13 @@
       overflow-x: hidden;
     }
 
-    /* Floating pill header */
     .topbar {
       position: fixed;
       top: 16px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 40;
-      width: min(1180px, calc(100% - 28px));
+      width: min(1240px, calc(100% - 28px));
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -105,10 +104,9 @@
     button.primary { background: #fff; color: #090b10; border-color: #fff; }
     button.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-    /* Slanted poster collage hero */
     .hero {
       position: relative;
-      min-height: 82vh;
+      min-height: 78vh;
       display: flex;
       align-items: center;
       padding: 120px 6% 72px;
@@ -159,28 +157,46 @@
     .hero-cta a { text-decoration: none; }
     .hero-cta button { padding: 12px 24px; font-size: 0.96rem; }
 
-    main { max-width: 1220px; margin: 0 auto; padding: 54px 24px 88px; }
+    main { max-width: 1280px; margin: 0 auto; padding: 54px 24px 88px; }
     section { margin-bottom: 56px; }
     .section-head {
       display: flex; align-items: flex-end; justify-content: space-between;
       gap: 14px; flex-wrap: wrap; margin-bottom: 20px;
     }
     .section-head h2 { font-size: 1.4rem; }
-    .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-    /* Genre rows */
-    .row-scroll {
+    /* 6 per row, 4 rows initially = 24 cards */
+    .catalog-grid {
       display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(195px, 224px);
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 16px;
-      overflow-x: auto;
-      padding-bottom: 10px;
     }
+    @media (max-width: 1100px) {
+      .catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-pills { display: none; }
+    }
+
+    .see-all-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 26px;
+    }
+    .see-all-btn {
+      padding: 11px 28px;
+      font-size: 0.92rem;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+    }
+    .see-all-btn:hover { background: #fff; color: #090b10; border-color: #fff; }
+
     .movie-card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -189,28 +205,28 @@
     .movie-card:hover { transform: translateY(-4px); border-color: rgba(229, 9, 20, 0.55); }
     .poster {
       aspect-ratio: 2 / 3;
-      padding: 14px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       position: relative;
       box-shadow: inset 0 -90px 55px rgba(9, 11, 16, 0.92);
     }
-    .poster-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .poster-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
     .tag {
-      font-size: 0.7rem;
-      padding: 3px 8px;
+      font-size: 0.66rem;
+      padding: 2px 7px;
       border-radius: 999px;
       background: rgba(9, 11, 16, 0.78);
       border: 1px solid var(--border);
       color: #e5e7eb;
     }
     .tag.open { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
-    .poster-title { font-size: 1.05rem; font-weight: 800; line-height: 1.25; }
-    .movie-body { padding: 12px; display: grid; gap: 9px; }
-    .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.83rem; }
+    .poster-title { font-size: 0.94rem; font-weight: 800; line-height: 1.25; }
+    .movie-body { padding: 10px; display: grid; gap: 8px; }
+    .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
+    .movie-body button { padding: 6px 10px; font-size: 0.8rem; }
 
-    /* Plans */
     .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
     .plan {
       background: var(--surface);
@@ -229,7 +245,6 @@
     .plan .price { font-size: 1.75rem; font-weight: 800; margin: 6px 0; }
     .plan ul { list-style: none; color: var(--muted); font-size: 0.9rem; display: grid; gap: 7px; }
 
-    /* Auth modal */
     .backdrop {
       position: fixed; inset: 0; z-index: 60;
       background: rgba(0, 0, 0, 0.76);
@@ -269,9 +284,6 @@
       padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
     }
-    @media (max-width: 720px) {
-      .nav-pills { display: none; }
-    }
   </style>
 </head>
 <body>
@@ -309,8 +321,8 @@
     <section id="catalog">
       <div class="section-head">
         <div>
-          <h2>Жанр &amp; Кино сан</h2>
-          <p style="color:var(--muted);font-size:0.9rem;">Идэвхтэй эрхтэй үед бүх кино шууд нээлттэй.</p>
+          <h2>Кино сан</h2>
+          <p id="catalogCount" style="color:var(--muted);font-size:0.9rem;">Нэг эгнээнд 6 кино · эхэндээ 4 эгнээ (24 кино).</p>
         </div>
         <div class="filters">
           <input id="searchInput" type="search" placeholder="Кино хайх..." />
@@ -320,9 +332,15 @@
             <option value="Drama">Drama</option>
             <option value="Sci-Fi">Sci-Fi</option>
           </select>
+          <button id="seeAllTopBtn" type="button">See All</button>
         </div>
       </div>
-      <div id="rowsContainer" style="display:grid;gap:30px;"></div>
+
+      <div id="catalogGrid" class="catalog-grid"></div>
+
+      <div class="see-all-wrap" id="seeAllWrap">
+        <button id="seeAllBtn" class="see-all-btn" type="button">Бүгдийг харах (See All)</button>
+      </div>
     </section>
 
     <section id="plans">
@@ -349,6 +367,7 @@
         <input id="loginPassword" type="password" placeholder="Нууц үг" required />
         <div id="loginError" class="error-text"></div>
         <div class="modal-actions">
+          <button type="button" id="switchToRegisterBtn" class="link-btn" style="margin-right:auto;">Шинээр бүртгүүлэх</button>
           <button type="button" class="closeAuthBtn">Болих</button>
           <button type="submit" class="primary">Нэвтрэх</button>
         </div>
@@ -393,13 +412,40 @@
       { id: "12m", label: "12 сар", days: 365, price: 169000, desc: "29% хэмнэнэ" }
     ];
 
+    const INITIAL_VISIBLE = 24; // 6 per row × 4 rows
+
     const DEFAULT_MOVIES = [
-      { title: "Шөнийн Хурд", genre: "Action", year: 2025, duration: "2ц 04м" },
-      { title: "Галт Зам", genre: "Action", year: 2024, duration: "1ц 56м" },
-      { title: "Намрын Захидал", genre: "Drama", year: 2024, duration: "2ц 11м" },
-      { title: "Зүрхний Сонголт", genre: "Drama", year: 2025, duration: "1ц 48м" },
+      { title: "Шөнийн Хурд", genre: "Action", year: 2026, duration: "2ц 04м" },
+      { title: "Галт Зам", genre: "Action", year: 2025, duration: "1ц 56м" },
+      { title: "Төмөр Зориг", genre: "Action", year: 2025, duration: "2ц 12м" },
+      { title: "Сүүлийн Мөргөлдөөн", genre: "Action", year: 2024, duration: "1ц 59м" },
+      { title: "Хар Сүүдэр", genre: "Action", year: 2026, duration: "2ц 08м" },
+      { title: "Хязгаарын Цаана", genre: "Action", year: 2024, duration: "1ц 51м" },
+      { title: "Намрын Захидал", genre: "Drama", year: 2025, duration: "2ц 11м" },
+      { title: "Зүрхний Сонголт", genre: "Drama", year: 2026, duration: "1ц 48м" },
+      { title: "Оддын Хайр", genre: "Drama", year: 2025, duration: "1ц 55м" },
+      { title: "Зэрэг Цэцэг", genre: "Drama", year: 2024, duration: "2ц 03м" },
+      { title: "Цалинтай Эхнэр", genre: "Drama", year: 2025, duration: "2ц 22м" },
+      { title: "Амьдралруу Тэмүүл", genre: "Drama", year: 2026, duration: "2ц 09м" },
       { title: "Сарны Тойрог", genre: "Sci-Fi", year: 2026, duration: "2ц 19м" },
-      { title: "Хоосон Орон Зай", genre: "Sci-Fi", year: 2025, duration: "1ц 52м" }
+      { title: "Хоосон Орон Зай", genre: "Sci-Fi", year: 2025, duration: "1ц 52м" },
+      { title: "Цаг Хугацааны Хүлээс", genre: "Sci-Fi", year: 2026, duration: "2ц 15м" },
+      { title: "Ирээдүйн Мөр", genre: "Sci-Fi", year: 2024, duration: "2ц 01м" },
+      { title: "Огторгуйн Дохио", genre: "Sci-Fi", year: 2025, duration: "1ц 58м" },
+      { title: "Нэгдүгээр Станц", genre: "Sci-Fi", year: 2024, duration: "2ц 06м" },
+      { title: "Шуурганы Төв", genre: "Action", year: 2026, duration: "1ц 54м" },
+      { title: "Улаан Захиа", genre: "Drama", year: 2025, duration: "2ц 00м" },
+      { title: "Нууц Төлөвлөгөө", genre: "Action", year: 2024, duration: "2ц 05м" },
+      { title: "Наран Цэцэг", genre: "Drama", year: 2026, duration: "1ц 49м" },
+      { title: "Хурдны Хязгаар", genre: "Action", year: 2025, duration: "1ц 57м" },
+      { title: "Цасан Доорх Дурсамж", genre: "Drama", year: 2024, duration: "2ц 14м" },
+      // 24-өөс хойш (See All дарахад гарч ирэх)
+      { title: "Шинэ Гараг", genre: "Sci-Fi", year: 2026, duration: "2ц 17м" },
+      { title: "Босогчид", genre: "Action", year: 2025, duration: "2ц 02м" },
+      { title: "Өглөөний Нар", genre: "Drama", year: 2024, duration: "1ц 46м" },
+      { title: "Харанхуй Гүүр", genre: "Action", year: 2025, duration: "1ц 59м" },
+      { title: "Мөрөөдлийн Хойд", genre: "Sci-Fi", year: 2026, duration: "2ц 08м" },
+      { title: "Чимээгүй Өрөө", genre: "Drama", year: 2025, duration: "1ц 53м" }
     ];
 
     const GRADIENTS = {
@@ -413,22 +459,39 @@
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const DEMO_OTP = "123456";
 
-    let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || { contact: null, name: null, expiresAt: 0 };
+    function safeReadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    let session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
     let pendingReg = null;
     let otpDeadline = 0;
     let otpInterval = null;
     let toastTimer = null;
+    let showAllMovies = false;
 
     const normalizeContact = v => v.trim().toLowerCase();
-    const getUsers = () => JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
-    const setUsers = u => localStorage.setItem(USERS_KEY, JSON.stringify(u));
+    const getUsers = () => {
+      const list = safeReadJSON(USERS_KEY, []);
+      return Array.isArray(list) ? list : [];
+    };
+    const setUsers = u => {
+      try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch {}
+    };
 
     function getMovies() {
-      const saved = JSON.parse(localStorage.getItem(MOVIES_KEY) || "null");
+      const saved = safeReadJSON(MOVIES_KEY, null);
       return Array.isArray(saved) && saved.length ? saved : DEFAULT_MOVIES;
     }
-    const hasAccess = () => Boolean(session.contact) && Date.now() < session.expiresAt;
-    const saveSession = () => localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
+    const saveSession = () => {
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {}
+    };
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -527,43 +590,52 @@
       `).join("");
     }
 
-    function renderRows() {
+    function renderCatalog() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const selectedGenre = document.getElementById("genreSelect").value;
       const active = hasAccess();
-      const movies = getMovies();
-      const genres = selectedGenre === "all" ? ["Action", "Drama", "Sci-Fi"] : [selectedGenre];
+      const isFiltering = Boolean(q) || selectedGenre !== "all";
 
-      const html = genres.map(g => {
-        const items = movies.filter(m => m.genre === g && m.title.toLowerCase().includes(q));
-        if (!items.length) return "";
-        return `
-          <div>
-            <h3 style="margin-bottom:12px;">${g}</h3>
-            <div class="row-scroll">
-              ${items.map((m, idx) => `
-                <article class="movie-card">
-                  <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Action}">
-                    <div class="poster-top">
-                      <span class="tag">${m.genre}</span>
-                      <span class="tag ${active ? "open" : ""}">${active ? "НЭЭЛТТЭЙ" : "БАГЦ"}</span>
-                    </div>
-                    <div class="poster-title">${m.title}</div>
-                  </div>
-                  <div class="movie-body">
-                    <div class="movie-meta"><span>${m.year}</span><span>${m.duration}</span></div>
-                    <button class="${active ? "primary" : ""}" data-watch="${g}-${idx}">
-                      ${active ? "Үзэх" : "Эрх авах"}
-                    </button>
-                  </div>
-                </article>
-              `).join("")}
+      const filtered = getMovies().filter(m => {
+        const matchGenre = selectedGenre === "all" || m.genre === selectedGenre;
+        const matchQ = !q || m.title.toLowerCase().includes(q);
+        return matchGenre && matchQ;
+      });
+
+      const visible = (showAllMovies || isFiltering) ? filtered : filtered.slice(0, INITIAL_VISIBLE);
+      const hasMore = !isFiltering && filtered.length > INITIAL_VISIBLE;
+
+      document.getElementById("catalogCount").textContent =
+        `Нийт ${filtered.length} киноноос ${visible.length} нь харагдаж байна (1 эгнээнд 6 кино).`;
+
+      document.getElementById("catalogGrid").innerHTML = visible.map((m, idx) => `
+        <article class="movie-card">
+          <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Action}">
+            <div class="poster-top">
+              <span class="tag">${m.genre}</span>
+              <span class="tag ${active ? "open" : ""}">${active ? "НЭЭЛТТЭЙ" : "БАГЦ"}</span>
             </div>
+            <div class="poster-title">${m.title}</div>
           </div>
-        `;
-      }).join("");
+          <div class="movie-body">
+            <div class="movie-meta"><span>${m.year}</span><span>${m.duration}</span></div>
+            <button class="${active ? "primary" : ""}" data-watch="${idx}">
+              ${active ? "Үзэх" : "Эрх авах"}
+            </button>
+          </div>
+        </article>
+      `).join("") || `<p style="color:var(--muted);grid-column:1/-1;">Кино олдсонгүй.</p>`;
 
-      document.getElementById("rowsContainer").innerHTML = html || `<p style="color:var(--muted);">Кино олдсонгүй.</p>`;
+      const btnText = showAllMovies ? "Хураах" : `Бүгдийг харах (${filtered.length})`;
+      document.getElementById("seeAllWrap").hidden = !hasMore;
+      document.getElementById("seeAllTopBtn").hidden = !hasMore;
+      document.getElementById("seeAllBtn").textContent = btnText;
+      document.getElementById("seeAllTopBtn").textContent = showAllMovies ? "Хураах" : "See All";
+    }
+
+    function toggleSeeAll() {
+      showAllMovies = !showAllMovies;
+      renderCatalog();
     }
 
     function render() {
@@ -572,8 +644,13 @@
       document.getElementById("openRegisterBtn").hidden = loggedIn;
       document.getElementById("openLoginBtn").textContent = loggedIn ? "Гарах" : "Нэвтрэх";
       renderPlans();
-      renderRows();
+      renderCatalog();
     }
+
+    document.getElementById("seeAllBtn").addEventListener("click", toggleSeeAll);
+    document.getElementById("seeAllTopBtn").addEventListener("click", toggleSeeAll);
+    document.getElementById("searchInput").addEventListener("input", renderCatalog);
+    document.getElementById("genreSelect").addEventListener("change", renderCatalog);
 
     document.getElementById("openRegisterBtn").addEventListener("click", () => openAuth("register"));
     document.getElementById("openLoginBtn").addEventListener("click", () => {
@@ -588,6 +665,7 @@
     });
     document.getElementById("tabLogin").addEventListener("click", () => openAuth("login"));
     document.getElementById("tabRegister").addEventListener("click", () => openAuth("register"));
+    document.getElementById("switchToRegisterBtn").addEventListener("click", () => openAuth("register"));
     document.querySelectorAll(".closeAuthBtn").forEach(btn => btn.addEventListener("click", closeAuth));
     document.getElementById("backToRegBtn").addEventListener("click", () => openAuth("register"));
 
@@ -599,14 +677,8 @@
       const pw2 = document.getElementById("regPassword2").value;
       const errEl = document.getElementById("regError");
 
-      if (pw !== pw2) {
-        errEl.textContent = "Нууц үг хоорондоо таарахгүй байна.";
-        return;
-      }
-      if (getUsers().some(u => u.contact === contact)) {
-        errEl.textContent = "Энэ имэйл/дугаар бүртгэлтэй байна. Нэвтэрнэ үү.";
-        return;
-      }
+      if (pw !== pw2) { errEl.textContent = "Нууц үг хоорондоо таарахгүй байна."; return; }
+      if (getUsers().some(u => u.contact === contact)) { errEl.textContent = "Энэ имэйл/дугаар бүртгэлтэй байна. Нэвтэрнэ үү."; return; }
       pendingReg = { name, contact, password: pw };
       openAuth("otp");
       showToast("Баталгаажуулах код илгээгдлээ (demo: 123456).");
@@ -622,25 +694,12 @@
     document.getElementById("otpForm").addEventListener("submit", e => {
       e.preventDefault();
       const errEl = document.getElementById("otpError");
-      if (!pendingReg) {
-        openAuth("register");
-        return;
-      }
-      if (Date.now() > otpDeadline) {
-        errEl.textContent = "Кодын хугацаа дууссан. Дахин илгээнэ үү.";
-        return;
-      }
-      const code = document.getElementById("otpCode").value.trim();
-      if (code !== DEMO_OTP) {
-        errEl.textContent = "Код буруу байна (demo код: 123456).";
-        return;
-      }
+      if (!pendingReg) { openAuth("register"); return; }
+      if (Date.now() > otpDeadline) { errEl.textContent = "Кодын хугацаа дууссан. Дахин илгээнэ үү."; return; }
+      if (document.getElementById("otpCode").value.trim() !== DEMO_OTP) { errEl.textContent = "Код буруу байна (demo код: 123456)."; return; }
 
       const users = getUsers();
-      if (users.some(u => u.contact === pendingReg.contact)) {
-        errEl.textContent = "Энэ хаяг аль хэдийн бүртгэгдсэн байна.";
-        return;
-      }
+      if (users.some(u => u.contact === pendingReg.contact)) { errEl.textContent = "Энэ хаяг аль хэдийн бүртгэгдсэн байна."; return; }
       const newUser = { ...pendingReg, verified: true, expiresAt: 0 };
       users.push(newUser);
       setUsers(users);
@@ -657,11 +716,10 @@
       e.preventDefault();
       const contact = normalizeContact(document.getElementById("loginContact").value);
       const pw = document.getElementById("loginPassword").value;
-      const errEl = document.getElementById("loginError");
       const user = getUsers().find(u => u.contact === contact && u.password === pw);
 
       if (!user) {
-        errEl.textContent = "Бүртгэл эсвэл нууц үг буруу байна. Шинэ бол Бүртгүүлэх таб руу орно уу.";
+        document.getElementById("loginError").textContent = "Бүртгэл эсвэл нууц үг буруу байна. Шинэ бол Бүртгүүлэх таб руу орно уу.";
         return;
       }
       session = { contact: user.contact, name: user.name, expiresAt: user.expiresAt || 0 };
@@ -695,24 +753,21 @@
       showToast(`${plan.label}ын эрх идэвхжлээ.`);
     });
 
-    document.getElementById("rowsContainer").addEventListener("click", e => {
-      const key = e.target.dataset.watch;
-      if (!key) return;
+    document.getElementById("catalogGrid").addEventListener("click", e => {
+      if (e.target.dataset.watch === undefined) return;
       if (hasAccess()) {
-        const cardTitle = e.target.closest(".movie-card")?.querySelector(".poster-title")?.textContent || "Кино";
-        showToast(`"${cardTitle}" тоглуулж байна.`);
+        const title = e.target.closest(".movie-card")?.querySelector(".poster-title")?.textContent || "Кино";
+        showToast(`"${title}" тоглуулж байна.`);
       } else {
         document.getElementById("plans").scrollIntoView({ behavior: "smooth" });
         showToast("Бүх киног үзэхийн тулд багц сонгоно уу.");
       }
     });
 
-    document.getElementById("searchInput").addEventListener("input", renderRows);
-    document.getElementById("genreSelect").addEventListener("change", renderRows);
     window.addEventListener("storage", e => {
-      if (e.key === MOVIES_KEY) { buildCollage(); renderRows(); }
+      if (e.key === MOVIES_KEY) { buildCollage(); renderCatalog(); }
       if (e.key === SESSION_KEY) {
-        session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || { contact: null, name: null, expiresAt: 0 };
+        session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
         render();
       }
     });
