@@ -106,7 +106,7 @@
 
     .hero {
       position: relative;
-      min-height: 78vh;
+      min-height: 76vh;
       display: flex;
       align-items: center;
       padding: 120px 6% 72px;
@@ -151,35 +151,46 @@
     .hero-cta button { padding: 12px 24px; font-size: 0.96rem; }
 
     main { max-width: 1280px; margin: 0 auto; padding: 54px 24px 88px; }
-    section { margin-bottom: 40px; }
     .section-head {
       display: flex; align-items: flex-end; justify-content: space-between;
-      gap: 14px; flex-wrap: wrap; margin-bottom: 20px;
+      gap: 14px; flex-wrap: wrap; margin-bottom: 24px;
     }
     .section-head h2 { font-size: 1.4rem; }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-    .catalog-grid {
+    .genre-rows { display: grid; gap: 34px; }
+    .genre-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .genre-row-head h3 { font-size: 1.12rem; }
+    .see-all-link {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #e5e7eb;
+      text-decoration: none;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .see-all-link:hover { background: #fff; color: #090b10; border-color: #fff; }
+
+    .row-grid-6 {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 16px;
+      gap: 14px;
     }
     @media (max-width: 1100px) {
-      .catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .row-grid-6 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     }
     @media (max-width: 760px) {
-      .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .row-grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .nav-pills { display: none; }
     }
-
-    .see-all-wrap { display: flex; justify-content: center; margin-top: 26px; }
-    .see-all-btn {
-      padding: 11px 28px;
-      font-size: 0.92rem;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border);
-    }
-    .see-all-btn:hover { background: #fff; color: #090b10; border-color: #fff; }
 
     .movie-card {
       background: var(--card);
@@ -210,7 +221,7 @@
       color: #e5e7eb;
     }
     .tag.open { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
-    .poster-title { font-size: 0.94rem; font-weight: 800; line-height: 1.25; }
+    .poster-title { font-size: 0.92rem; font-weight: 800; line-height: 1.25; }
     .movie-body { padding: 10px; display: grid; gap: 8px; }
     .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
     .movie-body button { padding: 6px 10px; font-size: 0.8rem; }
@@ -291,25 +302,21 @@
       <div class="section-head">
         <div>
           <h2>Кино сан</h2>
-          <p id="catalogCount" style="color:var(--muted);font-size:0.9rem;">Нэг эгнээнд 6 кино · эхэндээ 4 эгнээ (24 кино).</p>
+          <p style="color:var(--muted);font-size:0.9rem;">Төрөл бүрийн эгнээнд 6 кино · баруун дээд See All-оор бүгдийг нээнэ.</p>
         </div>
         <div class="filters">
           <input id="searchInput" type="search" placeholder="Кино хайх..." />
           <select id="genreSelect">
-            <option value="all">Бүх жанр</option>
+            <option value="all">Бүх төрөл</option>
             <option value="Action">Action</option>
             <option value="Drama">Drama</option>
             <option value="Sci-Fi">Sci-Fi</option>
+            <option value="Thriller">Thriller</option>
           </select>
-          <button id="seeAllTopBtn" type="button">See All</button>
         </div>
       </div>
 
-      <div id="catalogGrid" class="catalog-grid"></div>
-
-      <div class="see-all-wrap" id="seeAllWrap">
-        <button id="seeAllBtn" class="see-all-btn" type="button">Бүгдийг харах (See All)</button>
-      </div>
+      <div id="genreRows" class="genre-rows"></div>
     </section>
   </main>
 
@@ -364,44 +371,51 @@
   <div id="toast" class="toast" hidden></div>
 
   <script>
-    const INITIAL_VISIBLE = 24;
+    const GENRES = ["Action", "Drama", "Sci-Fi", "Thriller"];
+    const ROW_LIMIT = 6;
+
     const DEFAULT_MOVIES = [
+      // Action (8)
       { title: "Шөнийн Хурд", genre: "Action", year: 2026, duration: "2ц 04м" },
       { title: "Галт Зам", genre: "Action", year: 2025, duration: "1ц 56м" },
       { title: "Төмөр Зориг", genre: "Action", year: 2025, duration: "2ц 12м" },
       { title: "Сүүлийн Мөргөлдөөн", genre: "Action", year: 2024, duration: "1ц 59м" },
       { title: "Хар Сүүдэр", genre: "Action", year: 2026, duration: "2ц 08м" },
       { title: "Хязгаарын Цаана", genre: "Action", year: 2024, duration: "1ц 51м" },
+      { title: "Шуурганы Төв", genre: "Action", year: 2026, duration: "1ц 54м" },
+      { title: "Босогчид", genre: "Action", year: 2025, duration: "2ц 02м" },
+      // Drama (8)
       { title: "Намрын Захидал", genre: "Drama", year: 2025, duration: "2ц 11м" },
       { title: "Зүрхний Сонголт", genre: "Drama", year: 2026, duration: "1ц 48м" },
       { title: "Оддын Хайр", genre: "Drama", year: 2025, duration: "1ц 55м" },
       { title: "Зэрэг Цэцэг", genre: "Drama", year: 2024, duration: "2ц 03м" },
       { title: "Цалинтай Эхнэр", genre: "Drama", year: 2025, duration: "2ц 22м" },
       { title: "Амьдралруу Тэмүүл", genre: "Drama", year: 2026, duration: "2ц 09м" },
+      { title: "Наран Цэцэг", genre: "Drama", year: 2026, duration: "1ц 49м" },
+      { title: "Өглөөний Нар", genre: "Drama", year: 2024, duration: "1ц 46м" },
+      // Sci-Fi (7)
       { title: "Сарны Тойрог", genre: "Sci-Fi", year: 2026, duration: "2ц 19м" },
       { title: "Хоосон Орон Зай", genre: "Sci-Fi", year: 2025, duration: "1ц 52м" },
       { title: "Цаг Хугацааны Хүлээс", genre: "Sci-Fi", year: 2026, duration: "2ц 15м" },
       { title: "Ирээдүйн Мөр", genre: "Sci-Fi", year: 2024, duration: "2ц 01м" },
       { title: "Огторгуйн Дохио", genre: "Sci-Fi", year: 2025, duration: "1ц 58м" },
       { title: "Нэгдүгээр Станц", genre: "Sci-Fi", year: 2024, duration: "2ц 06м" },
-      { title: "Шуурганы Төв", genre: "Action", year: 2026, duration: "1ц 54м" },
-      { title: "Улаан Захиа", genre: "Drama", year: 2025, duration: "2ц 00м" },
-      { title: "Нууц Төлөвлөгөө", genre: "Action", year: 2024, duration: "2ц 05м" },
-      { title: "Наран Цэцэг", genre: "Drama", year: 2026, duration: "1ц 49м" },
-      { title: "Хурдны Хязгаар", genre: "Action", year: 2025, duration: "1ц 57м" },
-      { title: "Цасан Доорх Дурсамж", genre: "Drama", year: 2024, duration: "2ц 14м" },
       { title: "Шинэ Гараг", genre: "Sci-Fi", year: 2026, duration: "2ц 17м" },
-      { title: "Босогчид", genre: "Action", year: 2025, duration: "2ц 02м" },
-      { title: "Өглөөний Нар", genre: "Drama", year: 2024, duration: "1ц 46м" },
-      { title: "Харанхуй Гүүр", genre: "Action", year: 2025, duration: "1ц 59м" },
-      { title: "Мөрөөдлийн Хойд", genre: "Sci-Fi", year: 2026, duration: "2ц 08м" },
-      { title: "Чимээгүй Өрөө", genre: "Drama", year: 2025, duration: "1ц 53м" }
+      // Thriller (7)
+      { title: "Харанхуй Гүүр", genre: "Thriller", year: 2025, duration: "1ц 59м" },
+      { title: "Нууц Төлөвлөгөө", genre: "Thriller", year: 2024, duration: "2ц 05м" },
+      { title: "Чимээгүй Өрөө", genre: "Thriller", year: 2025, duration: "1ц 53м" },
+      { title: "Сүүлийн Гэрч", genre: "Thriller", year: 2026, duration: "2ц 01м" },
+      { title: "Улаан Захиа", genre: "Thriller", year: 2025, duration: "2ц 00м" },
+      { title: "Хяналтын Цэг", genre: "Thriller", year: 2024, duration: "1ц 57м" },
+      { title: "Хүйтэн Мөр", genre: "Thriller", year: 2026, duration: "2ц 10м" }
     ];
 
     const GRADIENTS = {
       Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
       Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
-      "Sci-Fi": "linear-gradient(155deg, #134e4a, #1e293b 55%, #0c0f17)"
+      "Sci-Fi": "linear-gradient(155deg, #134e4a, #1e293b 55%, #0c0f17)",
+      Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)"
     };
 
     const SESSION_KEY = "kinosan_member_v1";
@@ -423,7 +437,6 @@
     let otpDeadline = 0;
     let otpInterval = null;
     let toastTimer = null;
-    let showAllMovies = false;
 
     const normalizeContact = v => v.trim().toLowerCase();
     const getUsers = () => {
@@ -519,52 +532,50 @@
       }).join("");
     }
 
-    function renderCatalog() {
+    function renderGenreRows() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const selectedGenre = document.getElementById("genreSelect").value;
       const active = hasAccess();
-      const isFiltering = Boolean(q) || selectedGenre !== "all";
+      const allMovies = getMovies();
+      const genresToShow = selectedGenre === "all" ? GENRES : [selectedGenre];
 
-      const filtered = getMovies().filter(m => {
-        const matchGenre = selectedGenre === "all" || m.genre === selectedGenre;
-        const matchQ = !q || m.title.toLowerCase().includes(q);
-        return matchGenre && matchQ;
-      });
+      const html = genresToShow.map(genre => {
+        const matches = allMovies.filter(m =>
+          m.genre === genre && (!q || m.title.toLowerCase().includes(q))
+        );
+        if (!matches.length) return "";
+        const slice = matches.slice(0, ROW_LIMIT);
 
-      const visible = (showAllMovies || isFiltering) ? filtered : filtered.slice(0, INITIAL_VISIBLE);
-      const hasMore = !isFiltering && filtered.length > INITIAL_VISIBLE;
-
-      document.getElementById("catalogCount").textContent =
-        `Нийт ${filtered.length} киноноос ${visible.length} нь харагдаж байна (1 эгнээнд 6 кино).`;
-
-      document.getElementById("catalogGrid").innerHTML = visible.map((m, idx) => `
-        <article class="movie-card">
-          <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Action}">
-            <div class="poster-top">
-              <span class="tag">${m.genre}</span>
-              <span class="tag ${active ? "open" : ""}">${active ? "НЭЭЛТТЭЙ" : "БАГЦ"}</span>
+        return `
+          <div class="genre-row">
+            <div class="genre-row-head">
+              <h3>${genre}</h3>
+              <a class="see-all-link" href="genre.html?genre=${encodeURIComponent(genre)}">See All →</a>
             </div>
-            <div class="poster-title">${m.title}</div>
+            <div class="row-grid-6">
+              ${slice.map(m => `
+                <article class="movie-card">
+                  <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Action}">
+                    <div class="poster-top">
+                      <span class="tag">${m.genre}</span>
+                      <span class="tag ${active ? "open" : ""}">${active ? "НЭЭЛТТЭЙ" : "БАГЦ"}</span>
+                    </div>
+                    <div class="poster-title">${m.title}</div>
+                  </div>
+                  <div class="movie-body">
+                    <div class="movie-meta"><span>${m.year}</span><span>${m.duration}</span></div>
+                    <button class="${active ? "primary" : ""}" data-watch="${m.title}">
+                      ${active ? "Үзэх" : "Эрх авах"}
+                    </button>
+                  </div>
+                </article>
+              `).join("")}
+            </div>
           </div>
-          <div class="movie-body">
-            <div class="movie-meta"><span>${m.year}</span><span>${m.duration}</span></div>
-            <button class="${active ? "primary" : ""}" data-watch="${idx}">
-              ${active ? "Үзэх" : "Эрх авах"}
-            </button>
-          </div>
-        </article>
-      `).join("") || `<p style="color:var(--muted);grid-column:1/-1;">Кино олдсонгүй.</p>`;
+        `;
+      }).join("");
 
-      const btnText = showAllMovies ? "Хураах" : `Бүгдийг харах (${filtered.length})`;
-      document.getElementById("seeAllWrap").hidden = !hasMore;
-      document.getElementById("seeAllTopBtn").hidden = !hasMore;
-      document.getElementById("seeAllBtn").textContent = btnText;
-      document.getElementById("seeAllTopBtn").textContent = showAllMovies ? "Хураах" : "See All";
-    }
-
-    function toggleSeeAll() {
-      showAllMovies = !showAllMovies;
-      renderCatalog();
+      document.getElementById("genreRows").innerHTML = html || `<p style="color:var(--muted);">Кино олдсонгүй.</p>`;
     }
 
     function render() {
@@ -572,13 +583,11 @@
       document.getElementById("memberBadge").textContent = loggedIn ? (session.name || session.contact) : "Зочин";
       document.getElementById("openRegisterBtn").hidden = loggedIn;
       document.getElementById("openLoginBtn").textContent = loggedIn ? "Гарах" : "Нэвтрэх";
-      renderCatalog();
+      renderGenreRows();
     }
 
-    document.getElementById("seeAllBtn").addEventListener("click", toggleSeeAll);
-    document.getElementById("seeAllTopBtn").addEventListener("click", toggleSeeAll);
-    document.getElementById("searchInput").addEventListener("input", renderCatalog);
-    document.getElementById("genreSelect").addEventListener("change", renderCatalog);
+    document.getElementById("searchInput").addEventListener("input", renderGenreRows);
+    document.getElementById("genreSelect").addEventListener("change", renderGenreRows);
 
     document.getElementById("openRegisterBtn").addEventListener("click", () => openAuth("register"));
     document.getElementById("openLoginBtn").addEventListener("click", () => {
@@ -658,10 +667,10 @@
       showToast(`${user.name || user.contact} хаягаар нэвтэрлээ.`);
     });
 
-    document.getElementById("catalogGrid").addEventListener("click", e => {
-      if (e.target.dataset.watch === undefined) return;
+    document.getElementById("genreRows").addEventListener("click", e => {
+      const title = e.target.dataset.watch;
+      if (!title) return;
       if (hasAccess()) {
-        const title = e.target.closest(".movie-card")?.querySelector(".poster-title")?.textContent || "Кино";
         showToast(`"${title}" тоглуулж байна.`);
       } else {
         showToast("Багц сонгох хуудас руу шилжиж байна...");
@@ -670,7 +679,7 @@
     });
 
     window.addEventListener("storage", e => {
-      if (e.key === MOVIES_KEY) { buildCollage(); renderCatalog(); }
+      if (e.key === MOVIES_KEY) { buildCollage(); renderGenreRows(); }
       if (e.key === SESSION_KEY) {
         session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
         render();
