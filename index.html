@@ -13,7 +13,6 @@
       --text: #f5f7fb;
       --muted: #9aa4b5;
       --accent: #e50914;
-      --danger: #f87171;
       --border: rgba(255, 255, 255, 0.11);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -80,13 +79,13 @@
     .genre-menu a:hover { background: rgba(255, 255, 255, 0.09); }
 
     .right-actions { display: flex; align-items: center; gap: 8px; }
+    .right-actions a { text-decoration: none; }
     button, input, select {
       font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
       border-radius: 999px; padding: 8px 14px; font-size: 0.86rem; outline: none;
     }
     button { cursor: pointer; font-weight: 600; transition: transform 0.15s ease, opacity 0.15s ease; }
     button:hover:not(:disabled) { opacity: 0.94; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.primary { background: #fff; color: #090b10; border-color: #fff; }
     button.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
 
@@ -163,26 +162,6 @@
     .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
     .movie-body button { padding: 6px 10px; font-size: 0.8rem; }
 
-    .backdrop {
-      position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.76);
-      backdrop-filter: blur(6px); display: grid; place-items: center; padding: 18px;
-    }
-    .modal {
-      width: min(440px, 100%); background: var(--surface); border: 1px solid var(--border);
-      border-radius: 20px; padding: 24px; display: grid; gap: 14px;
-    }
-    .auth-tabs {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-      background: var(--bg); padding: 4px; border-radius: 999px; border: 1px solid var(--border);
-    }
-    .auth-tabs button.active { background: #fff; color: #090b10; border-color: #fff; }
-    .modal form { display: grid; gap: 12px; }
-    .modal input { border-radius: 12px; padding: 12px 14px; width: 100%; }
-    .otp-input { text-align: center; letter-spacing: 0.35em; font-size: 1.25rem; font-weight: 800; }
-    .otp-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; color: var(--muted); }
-    .link-btn { background: none; border: none; padding: 0; color: #fca5a5; text-decoration: underline; }
-    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; flex-wrap: wrap; }
-    .error-text { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; }
     .toast {
       position: fixed; bottom: 22px; right: 22px; z-index: 70;
       background: var(--card); border: 1px solid rgba(229, 9, 20, 0.5);
@@ -225,8 +204,8 @@
     </nav>
     <div class="right-actions">
       <span id="memberBadge" style="font-size:0.84rem;color:var(--muted);">Зочин</span>
-      <a href="login.html"><button type="button">Бүртгүүлэх</button></a>
-      <a href="login.html"><button type="button" class="primary">Нэвтрэх</button></a>
+      <a id="authLink" href="login.html"><button type="button" class="primary">Нэвтрэх</button></a>
+      <button id="logoutBtn" type="button" hidden>Гарах</button>
     </div>
   </header>
 
@@ -264,50 +243,6 @@
     </section>
   </main>
 
-  <div id="authBackdrop" class="backdrop" hidden>
-    <div class="modal">
-      <div class="auth-tabs" role="tablist">
-        <button type="button" id="tabLogin" class="active">Нэвтрэх</button>
-        <button type="button" id="tabRegister">Бүртгүүлэх</button>
-      </div>
-      <form id="loginForm">
-        <p style="color:var(--muted);font-size:0.9rem;">Бүртгэлтэй имэйл эсвэл дугаараар нэвтэрнэ үү.</p>
-        <input id="loginContact" type="text" placeholder="Имэйл эсвэл 99112233" required />
-        <input id="loginPassword" type="password" placeholder="Нууц үг" required />
-        <div id="loginError" class="error-text"></div>
-        <div class="modal-actions">
-          <button type="button" id="switchToRegisterBtn" class="link-btn" style="margin-right:auto;">Шинээр бүртгүүлэх</button>
-          <button type="button" class="closeAuthBtn">Болих</button>
-          <button type="submit" class="primary">Нэвтрэх</button>
-        </div>
-      </form>
-      <form id="registerForm" hidden>
-        <p style="color:var(--muted);font-size:0.9rem;">1-р алхам: Мэдээллээ оруулж баталгаажуулах код авна.</p>
-        <input id="regName" type="text" placeholder="Хэрэглэгчийн нэр" required />
-        <input id="regContact" type="text" placeholder="Имэйл эсвэл 99112233" required />
-        <input id="regPassword" type="password" minlength="6" placeholder="Нууц үг (6+ тэмдэгт)" required />
-        <input id="regPassword2" type="password" minlength="6" placeholder="Нууц үгээ давтах" required />
-        <div id="regError" class="error-text"></div>
-        <div class="modal-actions">
-          <button type="button" class="closeAuthBtn">Болих</button>
-          <button type="submit" class="accent">Код илгээх</button>
-        </div>
-      </form>
-      <form id="otpForm" hidden>
-        <p id="otpHint" style="color:var(--muted);font-size:0.9rem;">Баталгаажуулах 6 оронтой кодыг оруулна уу.</p>
-        <input id="otpCode" class="otp-input" type="text" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="000000" required />
-        <div class="otp-meta">
-          <span id="otpTimer">Үлдсэн хугацаа: 05:00</span>
-          <button type="button" id="resendOtpBtn" class="link-btn" disabled>Код дахин илгээх</button>
-        </div>
-        <div id="otpError" class="error-text"></div>
-        <div class="modal-actions">
-          <button type="button" id="backToRegBtn">Буцах</button>
-          <button type="submit" class="primary">Баталгаажуулах</button>
-        </div>
-      </form>
-    </div>
-  </div>
   <div id="toast" class="toast" hidden></div>
 
   <script>
@@ -352,19 +287,14 @@
       Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)"
     };
     const SESSION_KEY = "kinosan_member_v1";
-    const USERS_KEY = "kinosan_users_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
-    const DEMO_OTP = "123456";
 
     function safeReadJSON(key, fallback) {
       try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
     }
     let session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
-    let pendingReg = null, otpDeadline = 0, otpInterval = null, toastTimer = null;
+    let toastTimer = null;
 
-    const normalizeContact = v => v.trim().toLowerCase();
-    const getUsers = () => { const l = safeReadJSON(USERS_KEY, []); return Array.isArray(l) ? l : []; };
-    const setUsers = u => { try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch {} };
     const getMovies = () => { const s = safeReadJSON(MOVIES_KEY, null); return Array.isArray(s) && s.length ? s : DEFAULT_MOVIES; };
     const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
     const saveSession = () => { try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {} };
@@ -374,40 +304,6 @@
       el.textContent = msg; el.hidden = false;
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
     }
-    function stopOtpTimer() { clearInterval(otpInterval); otpInterval = null; }
-    function startOtpTimer() {
-      stopOtpTimer();
-      otpDeadline = Date.now() + 5 * 60 * 1000;
-      const timerEl = document.getElementById("otpTimer");
-      const resendBtn = document.getElementById("resendOtpBtn");
-      resendBtn.disabled = true;
-      const tick = () => {
-        const left = Math.max(0, Math.ceil((otpDeadline - Date.now()) / 1000));
-        timerEl.textContent = `Үлдсэн хугацаа: ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-        if (left === 0) { stopOtpTimer(); resendBtn.disabled = false; document.getElementById("otpError").textContent = "Кодын хугацаа дууссан. Дахин илгээнэ үү."; }
-      };
-      tick(); otpInterval = setInterval(tick, 1000);
-    }
-    function openAuth(mode = "login") {
-      stopOtpTimer();
-      const isReg = mode === "register", isOtp = mode === "otp";
-      document.getElementById("tabLogin").classList.toggle("active", !isReg && !isOtp);
-      document.getElementById("tabRegister").classList.toggle("active", isReg || isOtp);
-      document.getElementById("loginForm").hidden = isReg || isOtp;
-      document.getElementById("registerForm").hidden = !isReg;
-      document.getElementById("otpForm").hidden = !isOtp;
-      document.getElementById("loginError").textContent = "";
-      document.getElementById("regError").textContent = "";
-      document.getElementById("otpError").textContent = "";
-      document.getElementById("authBackdrop").hidden = false;
-      if (isOtp) {
-        document.getElementById("otpCode").value = "";
-        document.getElementById("otpHint").textContent = `${pendingReg?.contact || ""} хаягт илгээсэн 6 оронтой кодыг оруулна уу (demo: 123456).`;
-        startOtpTimer(); document.getElementById("otpCode").focus();
-      } else if (isReg) document.getElementById("regName").focus();
-      else document.getElementById("loginContact").focus();
-    }
-    function closeAuth() { stopOtpTimer(); document.getElementById("authBackdrop").hidden = true; }
 
     function buildCollage() {
       const movies = getMovies();
@@ -416,6 +312,7 @@
         return `<div class="tile" style="background:${GRADIENTS[m.genre] || GRADIENTS.Drama}"><span>${m.genre}</span><strong>${m.title}</strong></div>`;
       }).join("");
     }
+
     function renderGenreRows() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const selectedGenre = document.getElementById("genreSelect").value;
@@ -454,11 +351,12 @@
       }).join("");
       document.getElementById("genreRows").innerHTML = html || `<p style="color:var(--muted);">Кино олдсонгүй.</p>`;
     }
+
     function render() {
       const loggedIn = Boolean(session.contact);
       document.getElementById("memberBadge").textContent = loggedIn ? (session.name || session.contact) : "Зочин";
-      document.getElementById("openRegisterBtn").hidden = loggedIn;
-      document.getElementById("openLoginBtn").textContent = loggedIn ? "Гарах" : "Нэвтрэх";
+      document.getElementById("authLink").hidden = loggedIn;
+      document.getElementById("logoutBtn").hidden = !loggedIn;
       renderGenreRows();
     }
 
@@ -477,52 +375,11 @@
 
     document.getElementById("searchInput").addEventListener("input", renderGenreRows);
     document.getElementById("genreSelect").addEventListener("change", renderGenreRows);
-    document.getElementById("openRegisterBtn").addEventListener("click", () => openAuth("register"));
-    document.getElementById("openLoginBtn").addEventListener("click", () => {
-      if (session.contact) { session = { contact: null, name: null, expiresAt: 0 }; saveSession(); render(); showToast("Системээс гарлаа."); }
-      else openAuth("login");
-    });
-    document.getElementById("tabLogin").addEventListener("click", () => openAuth("login"));
-    document.getElementById("tabRegister").addEventListener("click", () => openAuth("register"));
-    document.getElementById("switchToRegisterBtn").addEventListener("click", () => openAuth("register"));
-    document.querySelectorAll(".closeAuthBtn").forEach(btn => btn.addEventListener("click", closeAuth));
-    document.getElementById("backToRegBtn").addEventListener("click", () => openAuth("register"));
-
-    document.getElementById("registerForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const name = document.getElementById("regName").value.trim();
-      const contact = normalizeContact(document.getElementById("regContact").value);
-      const pw = document.getElementById("regPassword").value, pw2 = document.getElementById("regPassword2").value;
-      const errEl = document.getElementById("regError");
-      if (pw !== pw2) { errEl.textContent = "Нууц үг хоорондоо таарахгүй байна."; return; }
-      if (getUsers().some(u => u.contact === contact)) { errEl.textContent = "Энэ имэйл/дугаар бүртгэлтэй байна. Нэвтэрнэ үү."; return; }
-      pendingReg = { name, contact, password: pw }; openAuth("otp"); showToast("Баталгаажуулах код илгээгдлээ (demo: 123456).");
-    });
-    document.getElementById("resendOtpBtn").addEventListener("click", () => {
-      if (!pendingReg) return; document.getElementById("otpError").textContent = ""; startOtpTimer(); showToast("Код дахин илгээгдлээ (demo: 123456).");
-    });
-    document.getElementById("otpForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const errEl = document.getElementById("otpError");
-      if (!pendingReg) { openAuth("register"); return; }
-      if (Date.now() > otpDeadline) { errEl.textContent = "Кодын хугацаа дууссан. Дахин илгээнэ үү."; return; }
-      if (document.getElementById("otpCode").value.trim() !== DEMO_OTP) { errEl.textContent = "Код буруу байна (demo код: 123456)."; return; }
-      const users = getUsers();
-      if (users.some(u => u.contact === pendingReg.contact)) { errEl.textContent = "Энэ хаяг аль хэдийн бүртгэгдсэн байна."; return; }
-      const newUser = { ...pendingReg, verified: true, expiresAt: 0 };
-      users.push(newUser); setUsers(users);
-      session = { contact: newUser.contact, name: newUser.name, expiresAt: 0 }; saveSession();
-      pendingReg = null; document.getElementById("registerForm").reset(); closeAuth(); render();
-      showToast(`Баталгаажлаа! Тавтай морил, ${session.name}.`);
-    });
-    document.getElementById("loginForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const contact = normalizeContact(document.getElementById("loginContact").value);
-      const pw = document.getElementById("loginPassword").value;
-      const user = getUsers().find(u => u.contact === contact && u.password === pw);
-      if (!user) { document.getElementById("loginError").textContent = "Бүртгэл эсвэл нууц үг буруу байна. Шинэ бол Бүртгүүлэх таб руу орно уу."; return; }
-      session = { contact: user.contact, name: user.name, expiresAt: user.expiresAt || 0 }; saveSession();
-      e.target.reset(); closeAuth(); render(); showToast(`${user.name || user.contact} хаягаар нэвтэрлээ.`);
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      session = { contact: null, name: null, expiresAt: 0 };
+      saveSession();
+      render();
+      showToast("Системээс гарлаа.");
     });
     document.getElementById("genreRows").addEventListener("click", e => {
       const title = e.target.dataset.watch; if (!title) return;
@@ -534,7 +391,8 @@
       if (e.key === SESSION_KEY) { session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 }); render(); }
     });
 
-    buildCollage(); render();
+    buildCollage();
+    render();
   </script>
 </body>
 </html>
