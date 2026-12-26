@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Кино Сан — Төрлөөр ангилсан сан</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='30'%3EKS%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #090b10;
+      --surface: #121620;
+      --card: #171c28;
+      --text: #f5f7fb;
+      --muted: #9aa4b5;
+      --accent: #e50914;
+      --border: rgba(255, 255, 255, 0.11);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: min(1240px, calc(100% - 28px));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(14, 17, 25, 0.82);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 9px;
+      font-weight: 800; text-decoration: none; color: var(--text); padding-left: 4px;
+    }
+    .brand-badge {
+      display: inline-grid; place-items: center; width: 30px; height: 30px;
+      border-radius: 9px; background: var(--accent); color: #fff; font-size: 0.84rem;
+    }
+    .nav-pills {
+      display: flex; align-items: center; gap: 3px;
+      background: rgba(255, 255, 255, 0.04); padding: 4px; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .nav-pills a {
+      color: var(--muted); text-decoration: none; font-size: 0.86rem; padding: 6px 13px; border-radius: 999px;
+    }
+    .nav-pills a:hover, .nav-pills a.active { background: #fff; color: #090b10; font-weight: 700; }
+
+    input, button {
+      font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; padding: 8px 14px; font-size: 0.88rem; outline: none;
+    }
+    button { cursor: pointer; font-weight: 700; }
+    button.primary { background: #fff; color: #090b10; border-color: #fff; }
+
+    main { max-width: 1280px; margin: 0 auto; padding: 112px 24px 80px; display: grid; gap: 24px; }
+    .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+    .head p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+    .genre-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .genre-tab { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+    .genre-tab.active { background: #fff; color: #090b10; border-color: #fff; }
+
+    .sections { display: grid; gap: 36px; }
+    .section-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px;
+    }
+    .see-all-link {
+      font-size: 0.8rem; font-weight: 700; color: #e5e7eb; text-decoration: none;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255,255,255,0.04);
+    }
+    .see-all-link:hover { background: #fff; color: #090b10; border-color: #fff; }
+
+    .grid-6 {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 1100px) { .grid-6 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 760px) {
+      .grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-pills { display: none; }
+    }
+
+    .movie-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .poster {
+      aspect-ratio: 2 / 3; padding: 12px; display: flex; flex-direction: column;
+      justify-content: space-between; box-shadow: inset 0 -90px 55px rgba(9, 11, 16, 0.92);
+    }
+    .poster-top { display: flex; justify-content: space-between; gap: 4px; }
+    .tag {
+      font-size: 0.66rem; padding: 2px 7px; border-radius: 999px;
+      background: rgba(9, 11, 16, 0.78); border: 1px solid var(--border); color: #e5e7eb;
+    }
+    .tag.open { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    .poster-title { font-size: 0.92rem; font-weight: 800; line-height: 1.25; }
+    .movie-body { padding: 10px; display: grid; gap: 8px; }
+    .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
+    .movie-body button { padding: 6px 10px; font-size: 0.8rem; }
+
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; z-index: 70;
+      background: var(--card); border: 1px solid rgba(229, 9, 20, 0.55);
+      padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-badge">KS</span>
+      <span>КИНО САН</span>
+    </a>
+    <nav class="nav-pills" aria-label="Цэс">
+      <a href="index.html">Нүүр</a>
+      <a class="active" href="catalog.html">Кино сан</a>
+      <a href="plans.html">Багц</a>
+    </nav>
+    <span id="memberBadge" style="font-size:0.84rem;color:var(--muted);padding-right:6px;">Зочин</span>
+  </header>
+
+  <main>
+    <div class="head">
+      <div>
+        <h1>Кино сан</h1>
+        <p id="catalogSummary">Төрөл тус бүрээр ангилагдсан бүх кино.</p>
+      </div>
+      <input id="searchInput" type="search" placeholder="Кино хайх..." />
+    </div>
+
+    <div id="genreTabs" class="genre-tabs" role="tablist" aria-label="Киноны төрөл">
+      <button class="genre-tab active" data-genre="all">Бүгд</button>
+      <button class="genre-tab" data-genre="Action">Action</button>
+      <button class="genre-tab" data-genre="Drama">Drama</button>
+      <button class="genre-tab" data-genre="Sci-Fi">Sci-Fi</button>
+      <button class="genre-tab" data-genre="Thriller">Thriller</button>
+    </div>
+
+    <div id="sections" class="sections"></div>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script>
+    const GENRES = ["Action", "Drama", "Sci-Fi", "Thriller"];
+    const DEFAULT_MOVIES = [
+      { title: "Шөнийн Хурд", genre: "Action", year: 2026, duration: "2ц 04м" },
+      { title: "Галт Зам", genre: "Action", year: 2025, duration: "1ц 56м" },
+      { title: "Төмөр Зориг", genre: "Action", year: 2025, duration: "2ц 12м" },
+      { title: "Сүүлийн Мөргөлдөөн", genre: "Action", year: 2024, duration: "1ц 59м" },
+      { title: "Хар Сүүдэр", genre: "Action", year: 2026, duration: "2ц 08м" },
+      { title: "Хязгаарын Цаана", genre: "Action", year: 2024, duration: "1ц 51м" },
+      { title: "Шуурганы Төв", genre: "Action", year: 2026, duration: "1ц 54м" },
+      { title: "Босогчид", genre: "Action", year: 2025, duration: "2ц 02м" },
+      { title: "Намрын Захидал", genre: "Drama", year: 2025, duration: "2ц 11м" },
+      { title: "Зүрхний Сонголт", genre: "Drama", year: 2026, duration: "1ц 48м" },
+      { title: "Оддын Хайр", genre: "Drama", year: 2025, duration: "1ц 55м" },
+      { title: "Зэрэг Цэцэг", genre: "Drama", year: 2024, duration: "2ц 03м" },
+      { title: "Цалинтай Эхнэр", genre: "Drama", year: 2025, duration: "2ц 22м" },
+      { title: "Амьдралруу Тэмүүл", genre: "Drama", year: 2026, duration: "2ц 09м" },
+      { title: "Наран Цэцэг", genre: "Drama", year: 2026, duration: "1ц 49м" },
+      { title: "Өглөөний Нар", genre: "Drama", year: 2024, duration: "1ц 46м" },
+      { title: "Сарны Тойрог", genre: "Sci-Fi", year: 2026, duration: "2ц 19м" },
+      { title: "Хоосон Орон Зай", genre: "Sci-Fi", year: 2025, duration: "1ц 52м" },
+      { title: "Цаг Хугацааны Хүлээс", genre: "Sci-Fi", year: 2026, duration: "2ц 15м" },
+      { title: "Ирээдүйн Мөр", genre: "Sci-Fi", year: 2024, duration: "2ц 01м" },
+      { title: "Огторгуйн Дохио", genre: "Sci-Fi", year: 2025, duration: "1ц 58м" },
+      { title: "Нэгдүгээр Станц", genre: "Sci-Fi", year: 2024, duration: "2ц 06м" },
+      { title: "Шинэ Гараг", genre: "Sci-Fi", year: 2026, duration: "2ц 17м" },
+      { title: "Харанхуй Гүүр", genre: "Thriller", year: 2025, duration: "1ц 59м" },
+      { title: "Нууц Төлөвлөгөө", genre: "Thriller", year: 2024, duration: "2ц 05м" },
+      { title: "Чимээгүй Өрөө", genre: "Thriller", year: 2025, duration: "1ц 53м" },
+      { title: "Сүүлийн Гэрч", genre: "Thriller", year: 2026, duration: "2ц 01м" },
+      { title: "Улаан Захиа", genre: "Thriller", year: 2025, duration: "2ц 00м" },
+      { title: "Хяналтын Цэг", genre: "Thriller", year: 2024, duration: "1ц 57м" },
+      { title: "Хүйтэн Мөр", genre: "Thriller", year: 2026, duration: "2ц 10м" }
+    ];
+
+    const GRADIENTS = {
+      Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
+      Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
+      "Sci-Fi": "linear-gradient(155deg, #134e4a, #1e293b 55%, #0c0f17)",
+      Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)"
+    };
+
+    const SESSION_KEY = "kinosan_member_v1";
+    const MOVIES_KEY = "kinosan_shared_movies_v1";
+    let activeGenre = "all";
+    let toastTimer = null;
+
+    function readJSON(key, fallback) {
+      try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
+    }
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+    }
+
+    const session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
+    const active = Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
+    document.getElementById("memberBadge").textContent = session.contact ? (session.name || session.contact) : "Зочин";
+
+    function getMovies() {
+      const saved = readJSON(MOVIES_KEY, null);
+      return Array.isArray(saved) && saved.length ? saved : DEFAULT_MOVIES;
+    }
+
+    function render() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const allMovies = getMovies();
+      const genresToRender = activeGenre === "all" ? GENRES : [activeGenre];
+      let totalShown = 0;
+
+      const html = genresToRender.map(genre => {
+        const list = allMovies.filter(m => m.genre === genre && (!q || m.title.toLowerCase().includes(q)));
+        if (!list.length) return "";
+        totalShown += list.length;
+
+        return `
+          <section>
+            <div class="section-top">
+              <h2>${genre} (${list.length})</h2>
+              <a class="see-all-link" href="genre.html?genre=${encodeURIComponent(genre)}">See All →</a>
+            </div>
+            <div class="grid-6">
+              ${list.map(m => `
+                <article class="movie-card">
+                  <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Action}">
+                    <div class="poster-top">
+                      <span class="tag">${m.genre}</span>
+                      <span class="tag ${active ? "open" : ""}">${active ? "НЭЭЛТТЭЙ" : "БАГЦ"}</span>
+                    </div>
+                    <div class="poster-title">${m.title}</div>
+                  </div>
+                  <div class="movie-body">
+                    <div class="movie-meta"><span>${m.year}</span><span>${m.duration}</span></div>
+                    <button class="${active ? "primary" : ""}" data-watch="${m.title}">
+                      ${active ? "Үзэх" : "Эрх авах"}
+                    </button>
+                  </div>
+                </article>
+              `).join("")}
+            </div>
+          </section>
+        `;
+      }).join("");
+
+      document.getElementById("sections").innerHTML = html || `<p style="color:var(--muted);">Тохирох кино олдсонгүй.</p>`;
+      document.getElementById("catalogSummary").textContent =
+        activeGenre === "all"
+          ? `4 төрөлд нийт ${totalShown} кино ангилагдсан.`
+          : `${activeGenre} төрөлд ${totalShown} кино байна.`;
+    }
+
+    document.getElementById("genreTabs").addEventListener("click", e => {
+      const btn = e.target.closest(".genre-tab");
+      if (!btn) return;
+      activeGenre = btn.dataset.genre;
+      document.querySelectorAll(".genre-tab").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+
+    document.getElementById("searchInput").addEventListener("input", render);
+    document.getElementById("sections").addEventListener("click", e => {
+      const title = e.target.dataset.watch;
+      if (!title) return;
+      if (active) {
+        showToast(`"${title}" тоглуулж байна.`);
+      } else {
+        window.location.href = "plans.html";
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
