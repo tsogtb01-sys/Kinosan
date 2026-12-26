@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Кино Сан — Гишүүнчлэлийн багц</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='30'%3EKS%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #090b10;
+      --surface: #121620;
+      --text: #f5f7fb;
+      --muted: #9aa4b5;
+      --accent: #e50914;
+      --border: rgba(255, 255, 255, 0.11);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: min(1240px, calc(100% - 28px));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(14, 17, 25, 0.82);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 9px;
+      font-weight: 800; text-decoration: none; color: var(--text); padding-left: 4px;
+    }
+    .brand-badge {
+      display: inline-grid; place-items: center; width: 30px; height: 30px;
+      border-radius: 9px; background: var(--accent); color: #fff; font-size: 0.84rem;
+    }
+    .nav-pills {
+      display: flex; align-items: center; gap: 3px;
+      background: rgba(255, 255, 255, 0.04); padding: 4px; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .nav-pills a {
+      color: var(--muted); text-decoration: none; font-size: 0.86rem; padding: 6px 13px; border-radius: 999px;
+    }
+    .nav-pills a:hover, .nav-pills a.active { background: #fff; color: #090b10; font-weight: 700; }
+
+    button {
+      font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; padding: 9px 16px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+    }
+    button.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    main { max-width: 1180px; margin: 0 auto; padding: 120px 24px 72px; display: grid; gap: 24px; }
+    .head p { color: var(--muted); margin-top: 6px; }
+    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+    .plan {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
+    }
+    .plan.featured {
+      border-color: var(--accent);
+      background: linear-gradient(180deg, rgba(229, 9, 20, 0.14), var(--surface) 48%);
+    }
+    .plan .price { font-size: 1.8rem; font-weight: 800; margin: 6px 0; }
+    .plan ul { list-style: none; color: var(--muted); font-size: 0.92rem; display: grid; gap: 7px; }
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; z-index: 70;
+      background: var(--surface); border: 1px solid rgba(229, 9, 20, 0.55);
+      padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-badge">KS</span>
+      <span>КИНО САН</span>
+    </a>
+    <nav class="nav-pills" aria-label="Цэс">
+      <a href="index.html">Нүүр</a>
+      <a href="index.html#catalog">Кино сан</a>
+      <a class="active" href="plans.html">Багц</a>
+    </nav>
+    <span id="memberBadge" style="font-size:0.84rem;color:var(--muted);padding-right:6px;">Зочин</span>
+  </header>
+
+  <main>
+    <div class="head">
+      <h1>Гишүүнчлэлийн багц</h1>
+      <p id="passInfo">Эрх идэвхгүй байна.</p>
+    </div>
+    <div id="plansGrid" class="plans"></div>
+    <div><a href="index.html"><button>← Кино сан руу буцах</button></a></div>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script>
+    const PLANS = [
+      { id: "1m", label: "1 сар", days: 30, price: 19900, desc: "30 хоног бүх кино" },
+      { id: "3m", label: "3 сар", days: 90, price: 52900, desc: "11% хэмнэнэ" },
+      { id: "6m", label: "6 сар", days: 180, price: 96900, desc: "19% хэмнэнэ", featured: true },
+      { id: "12m", label: "12 сар", days: 365, price: 169000, desc: "29% хэмнэнэ" }
+    ];
+    const SESSION_KEY = "kinosan_member_v1";
+    const USERS_KEY = "kinosan_users_v1";
+    let toastTimer = null;
+
+    function readJSON(key, fallback) {
+      try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
+    }
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+    }
+
+    function render() {
+      const s = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
+      const active = Boolean(s.contact) && Date.now() < (s.expiresAt || 0);
+      document.getElementById("memberBadge").textContent = s.contact ? (s.name || s.contact) : "Зочин";
+      document.getElementById("passInfo").textContent = active
+        ? `Идэвхтэй эрх: ${new Date(s.expiresAt).toLocaleDateString("mn-MN")} хүртэл бүх кино нээлттэй.`
+        : "Бүртгүүлж нэвтэрсний дараа багц идэвхжүүлбэл бүх кино нэмэлт төлбөргүй нээгдэнэ.";
+
+      document.getElementById("plansGrid").innerHTML = PLANS.map(p => `
+        <div class="plan ${p.featured ? "featured" : ""}">
+          <div>
+            <div style="color:var(--muted);font-size:0.88rem;">${p.label}ын эрх</div>
+            <div class="price">${p.price.toLocaleString()}₮</div>
+            <ul>
+              <li>• Бүх кино, цуврал хязгааргүй</li>
+              <li>• ${p.desc}</li>
+            </ul>
+          </div>
+          <button class="accent" data-plan="${p.id}">Сонгох</button>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("plansGrid").addEventListener("click", e => {
+      const id = e.target.dataset.plan;
+      if (!id) return;
+      const s = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
+      if (!s.contact) {
+        showToast("Эхлээд нүүр хуудас дээр бүртгүүлж нэвтэрнэ үү.");
+        setTimeout(() => { window.location.href = "index.html"; }, 900);
+        return;
+      }
+      const plan = PLANS.find(p => p.id === id);
+      s.expiresAt = Math.max(Date.now(), s.expiresAt || 0) + plan.days * 86400000;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+
+      const users = readJSON(USERS_KEY, []);
+      const idx = users.findIndex(u => u.contact === s.contact);
+      if (idx !== -1) {
+        users[idx].expiresAt = s.expiresAt;
+        localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      }
+      render();
+      showToast(`${plan.label}ын эрх идэвхжлээ.`);
+    });
+
+    render();
+  </script>
+</body>
+</html>
