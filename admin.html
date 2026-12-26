@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Кино Сан — Админ нэвтрэлт</title>
+  <style>
+    :root { --bg:#090b10; --card:#131823; --text:#f5f7fb; --muted:#9aa4b5; --accent:#e50914; --border:rgba(255,255,255,0.12); }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    [hidden] { display:none !important; }
+    body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:32px 20px; }
+    .wrap { max-width:960px; margin:0 auto; display:grid; gap:20px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:22px; display:grid; gap:14px; }
+    .row-between { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    input, select, button { font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
+    button { cursor:pointer; font-weight:700; }
+    button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+    button.danger { border-color:rgba(248,113,113,0.45); color:#fca5a5; }
+    .grid-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+    table { width:100%; border-collapse:collapse; font-size:0.9rem; }
+    th, td { text-align:left; padding:10px; border-bottom:1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <form id="gate" class="card" style="max-width:420px;margin:56px auto;width:100%;">
+      <h2>Админ нэвтрэх</h2>
+      <p style="color:var(--muted);font-size:0.9rem;">Demo нэвтрэлт — жинхэнэ хамгаалалтад сервер дээр role шалгана.</p>
+      <input id="adminEmail" type="email" placeholder="admin@example.com" required />
+      <input id="adminPin" type="password" placeholder="Нууц код (demo: 2026)" required />
+      <button type="submit" class="primary">Нэвтрэх</button>
+      <p id="gateMsg" style="color:#f87171;font-size:0.88rem;"></p>
+    </form>
+
+    <div id="panel" hidden style="display:grid;gap:20px;">
+      <div class="card row-between">
+        <div>
+          <h2>Админ самбар</h2>
+          <p id="adminWho" style="color:var(--muted);font-size:0.9rem;"></p>
+        </div>
+        <button id="adminLogoutBtn">Гарах</button>
+      </div>
+
+      <div class="card row-between">
+        <div>
+          <div style="color:var(--muted);font-size:0.85rem;">Одоогийн хэрэглэгчийн эрх</div>
+          <div id="memberStatus" style="font-weight:700;margin-top:4px;">—</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button data-extend="30">+30 хоног</button>
+          <button data-extend="90">+90 хоног</button>
+          <button class="danger" data-extend="0">Цуцлах</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Кино нэмэх &amp; удирдах</h3>
+        <form id="movieForm" class="grid-form">
+          <input id="title" placeholder="Киноны нэр" required />
+          <select id="genre">
+            <option value="Action">Action</option>
+            <option value="Drama">Drama</option>
+            <option value="Sci-Fi">Sci-Fi</option>
+          </select>
+          <input id="year" type="number" value="2026" required />
+          <input id="duration" value="2ц 00м" required />
+          <button class="primary" type="submit">Хадгалах</button>
+        </form>
+        <table>
+          <thead><tr><th>Нэр</th><th>Жанр</th><th>Он</th><th>Хугацаа</th><th></th></tr></thead>
+          <tbody id="movieRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_KEY = "kinosan_admin_auth_v1";
+    const SESSION_KEY = "kinosan_member_v1";
+    const MOVIES_KEY = "kinosan_shared_movies_v1";
+
+    const DEFAULT_MOVIES = [
+      { title: "Шөнийн Хурд", genre: "Action", year: 2025, duration: "2ц 04м" },
+      { title: "Галт Зам", genre: "Action", year: 2024, duration: "1ц 56м" },
+      { title: "Намрын Захидал", genre: "Drama", year: 2024, duration: "2ц 11м" },
+      { title: "Зүрхний Сонголт", genre: "Drama", year: 2025, duration: "1ц 48м" },
+      { title: "Сарны Тойрог", genre: "Sci-Fi", year: 2026, duration: "2ц 19м" },
+      { title: "Хоосон Орон Зай", genre: "Sci-Fi", year: 2025, duration: "1ц 52м" }
+    ];
+
+    const getMovies = () => JSON.parse(localStorage.getItem(MOVIES_KEY) || "null") || DEFAULT_MOVIES;
+    const setMovies = list => localStorage.setItem(MOVIES_KEY, JSON.stringify(list));
+
+    function renderMemberStatus() {
+      const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || { contact: null, expiresAt: 0 };
+      const active = Date.now() < s.expiresAt;
+      const who = s.contact || "Зочин";
+      document.getElementById("memberStatus").textContent = active
+        ? `${who} — ${new Date(s.expiresAt).toLocaleDateString("mn-MN")} хүртэл идэвхтэй`
+        : `${who} — идэвхгүй`;
+    }
+
+    function renderMovies() {
+      const list = getMovies();
+      document.getElementById("movieRows").innerHTML = list.map((m, i) => `
+        <tr>
+          <td>${m.title}</td><td>${m.genre}</td><td>${m.year}</td><td>${m.duration}</td>
+          <td><button class="danger" data-del="${i}">Устгах</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function syncAuth() {
+      const auth = JSON.parse(localStorage.getItem(ADMIN_KEY) || "null");
+      document.getElementById("gate").hidden = !!auth;
+      document.getElementById("panel").hidden = !auth;
+      if (auth) {
+        document.getElementById("adminWho").textContent = `Нэвтэрсэн: ${auth.email}`;
+        renderMemberStatus();
+        renderMovies();
+      }
+    }
+
+    document.getElementById("gate").addEventListener("submit", e => {
+      e.preventDefault();
+      const email = document.getElementById("adminEmail").value.trim();
+      const pin = document.getElementById("adminPin").value.trim();
+      if (pin !== "2026") {
+        document.getElementById("gateMsg").textContent = "Нууц код буруу байна (demo: 2026).";
+        return;
+      }
+      document.getElementById("gateMsg").textContent = "";
+      localStorage.setItem(ADMIN_KEY, JSON.stringify({ email, role: "admin" }));
+      syncAuth();
+    });
+
+    document.getElementById("adminLogoutBtn").addEventListener("click", () => {
+      localStorage.removeItem(ADMIN_KEY);
+      syncAuth();
+    });
+
+    document.getElementById("panel").addEventListener("click", e => {
+      const days = e.target.dataset.extend;
+      if (days !== undefined) {
+        const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || { contact: "member@demo.mn", expiresAt: 0 };
+        const d = Number(days);
+        s.expiresAt = d === 0 ? 0 : Math.max(Date.now(), s.expiresAt) + d * 86400000;
+        localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+        renderMemberStatus();
+      }
+      const del = e.target.dataset.del;
+      if (del !== undefined) {
+        const list = getMovies();
+        list.splice(Number(del), 1);
+        setMovies(list);
+        renderMovies();
+      }
+    });
+
+    document.getElementById("movieForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const list = getMovies();
+      list.unshift({
+        title: document.getElementById("title").value.trim(),
+        genre: document.getElementById("genre").value,
+        year: Number(document.getElementById("year").value),
+        duration: document.getElementById("duration").value.trim()
+      });
+      setMovies(list);
+      e.target.reset();
+      document.getElementById("year").value = 2026;
+      document.getElementById("duration").value = "2ц 00м";
+      renderMovies();
+    });
+
+    syncAuth();
+  </script>
+</body>
+</html>
