@@ -141,7 +141,7 @@
       <div class="panel-head">
         <div>
           <h2>Орлого / Зарлага / Ашгийн график (Автомат)</h2>
-          <p style="color:var(--muted);font-size:0.86rem;">Устгах боломжгүй.</p>
+          <p style="color:var(--muted);font-size:0.86rem;">Устгах боломжгүй. Verify.MN баталгаажсан төлбөр болон киноны зардал сервертэй синклэгдэнэ.</p>
         </div>
         <div class="chart-legend">
           <span><i class="legend-dot" style="background:#22c55e;"></i>Орлого</span>
@@ -224,6 +224,7 @@
   <div id="toast" class="toast" hidden></div>
 
   <script>
+    const API_BASE = window.KINOSAN_API_BASE || ""; // Жишээ: "https://api.yourdomain.com" (нэг домайн бол хоосон "")
     const SUPER_ADMIN_PHONE = "+97694299283";
     const SUPER_ADMIN_PIN = "1011";
     const EXTEND_PRICE_MNT = 24900;
@@ -263,10 +264,62 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
 
-    function recordFinanceAuto(type, note, amount) {
+    function recordFinanceAuto(type, note, amount, externalId = "") {
       const items = readJSON(FINANCE_KEY, []);
-      items.unshift({ id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type, month: currentMonthKey(0), note, amount: Number(amount || 0), auto: true });
+      if (externalId && items.some(i => i.externalId === externalId)) return;
+      items.unshift({
+        id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        externalId,
+        type,
+        month: currentMonthKey(0),
+        note,
+        amount: Number(amount || 0),
+        auto: true
+      });
       saveJSON(FINANCE_KEY, items);
+    }
+
+    async function syncFromVerifyServer() {
+      if (!API_BASE && location.protocol === "file:") return;
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/overview`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (Array.isArray(data.users)) {
+          const localUsers = readJSON(USERS_KEY, []);
+          const byPhone = new Map(localUsers.map(u => [normalizePhone(u.contact), { ...u }]));
+          for (const su of data.users) {
+            const p = normalizePhone(su.phone);
+            const cur = byPhone.get(p) || { name: "—", contact: p, pin: "—", verified: true, expiresAt: 0 };
+            cur.expiresAt = Math.max(Number(cur.expiresAt || 0), Number(su.expiresAt || 0));
+            byPhone.set(p, cur);
+          }
+          saveJSON(USERS_KEY, [...byPhone.values()]);
+        }
+
+        if (Array.isArray(data.finance)) {
+          for (const sf of data.finance) {
+            const month = sf.paidAt ? new Date(sf.paidAt).toISOString().slice(0, 7) : currentMonthKey(0);
+            const items = readJSON(FINANCE_KEY, []);
+            const extId = sf.id || `srv_${sf.phone}_${sf.paidAt}`;
+            if (!items.some(i => i.externalId === extId)) {
+              items.unshift({
+                id: `srv_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                externalId: extId,
+                type: sf.type || "income",
+                month,
+                note: sf.note || `Verify.MN — ${sf.phone || ""}`,
+                amount: Number(sf.amount || 0),
+                auto: true
+              });
+              saveJSON(FINANCE_KEY, items);
+            }
+          }
+        }
+      } catch {
+        // Сервер холбогдоогүй үед локал өгөгдөл хэвээр ажиллана
+      }
     }
 
     function getAdmins() {
@@ -285,7 +338,7 @@
     const isAdminAuthed = () => Boolean(getAdminAuth()?.phone);
     const isSuperAdmin = () => normalizePhone(getAdminAuth()?.phone) === SUPER_ADMIN_PHONE;
 
-    function applyAdminGate() {
+    async function applyAdminGate() {
       const authed = isAdminAuthed();
       const superMode = isSuperAdmin();
       const auth = getAdminAuth();
@@ -299,6 +352,7 @@
       badge.hidden = !authed;
       if (authed) {
         badge.textContent = superMode ? "ҮНДСЭН АДМИН" : `АДМИН · ${auth.name || auth.phone}`;
+        await syncFromVerifyServer();
         renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies();
       }
     }
@@ -504,7 +558,11 @@
 
     document.getElementById("userSearchInput").addEventListener("input", renderUsers);
     document.getElementById("clearSearchBtn").addEventListener("click", () => { document.getElementById("userSearchInput").value = ""; renderUsers(); });
-    document.getElementById("refreshBtn").addEventListener("click", () => { renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies(); showToast("Шинэчлэгдлээ."); });
+    document.getElementById("refreshBtn").addEventListener("click", async () => {
+      await syncFromVerifyServer();
+      renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies();
+      showToast("Шинэчлэгдлээ.");
+    });
 
     getAdmins();
     applyAdminGate();
