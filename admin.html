@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Кино Сан — Админ самбар</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='30'%3EKS%3C/text%3E%3C/svg%3E" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title></title>
   <style>
     :root {
       --bg: #07090d;
@@ -25,6 +25,7 @@
       line-height: 1.5;
       min-height: 100vh;
     }
+
     header {
       position: sticky; top: 0; z-index: 20;
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -41,32 +42,24 @@
 
     .gate-wrap { min-height: calc(100vh - 64px); display: grid; place-items: center; padding: 24px; }
     .gate-card {
-      width: min(420px, 100%); background: var(--surface); border: 1px solid var(--border);
-      border-radius: 20px; padding: 28px; display: grid; gap: 14px;
+      width: min(400px, 100%); background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 28px; display: grid; gap: 12px;
     }
-    .gate-card h1 { font-size: 1.45rem; }
-    .gate-card p { color: var(--muted); font-size: 0.88rem; }
+    .gate-card h1 { font-size: 1.35rem; }
     .error-text { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; }
 
     main { max-width: 1260px; margin: 0 auto; padding: 28px 20px 80px; display: grid; gap: 22px; }
-
     .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
     @media (max-width: 1120px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .stat-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-      padding: 16px; display: grid; gap: 4px;
-    }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: grid; gap: 4px; }
     .stat-label { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
     .stat-val { font-size: 1.5rem; font-weight: 800; }
     .stat-val.pos { color: #86efac; }
     .stat-val.neg { color: #fca5a5; }
     .stat-val.net { color: #fde68a; }
 
-    .panel {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-      padding: 22px; display: grid; gap: 16px;
-    }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; display: grid; gap: 16px; }
     .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .panel h2 { font-size: 1.18rem; }
     .search-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -74,31 +67,21 @@
 
     .chart-legend { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 0.84rem; color: var(--muted); }
     .legend-dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; margin-right: 6px; }
-    .chart-box {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-      padding: 16px; overflow-x: auto;
-    }
+    .chart-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; overflow-x: auto; }
     .chart-svg { width: 100%; min-width: 620px; height: 240px; display: block; }
 
-    .form-grid-admin {
-      display: grid; grid-template-columns: 1.4fr 1.2fr 0.9fr auto; gap: 10px; align-items: center;
-    }
-    .form-grid-movie {
-      display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.4fr 1.6fr auto; gap: 10px; align-items: center;
-    }
-    @media (max-width: 980px) {
-      .form-grid-admin, .form-grid-movie { grid-template-columns: 1fr 1fr; }
-    }
+    .form-grid-admin { display: grid; grid-template-columns: 1.4fr 1.2fr 0.9fr auto; gap: 10px; align-items: center; }
+    .form-grid-movie { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.4fr 1.6fr auto; gap: 10px; align-items: center; }
+    @media (max-width: 980px) { .form-grid-admin, .form-grid-movie { grid-template-columns: 1fr 1fr; } }
+
     input, select {
       font: inherit; font-size: 0.9rem; color: var(--text); background: var(--card);
-      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; outline: none;
-      width: 100%;
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; outline: none; width: 100%;
     }
     input[type="file"] { padding: 7px 10px; font-size: 0.82rem; color: var(--muted); }
     button {
       font: inherit; font-size: 0.84rem; font-weight: 700; color: var(--text);
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 9px 14px; cursor: pointer; white-space: nowrap;
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; cursor: pointer; white-space: nowrap;
     }
     button.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.danger { background: rgba(127,29,29,0.28); border-color: rgba(248,113,113,0.4); color: #fca5a5; }
@@ -108,225 +91,141 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
     th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; }
-    .badge {
-      display: inline-block; font-size: 0.74rem; font-weight: 700; padding: 3px 9px;
-      border-radius: 999px; border: 1px solid var(--border); color: var(--muted);
-    }
+    .badge { display: inline-block; font-size: 0.74rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
     .badge.active { border-color: rgba(34,197,94,0.45); color: #86efac; background: rgba(20,83,45,0.25); }
     .badge.income { border-color: rgba(34,197,94,0.4); color: #86efac; }
     .badge.expense { border-color: rgba(248,113,113,0.4); color: #fca5a5; }
     .badge.root { border-color: rgba(229,9,20,0.5); color: #fca5a5; background: rgba(229,9,20,0.16); }
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
-    .backdrop {
-      position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.78);
-      backdrop-filter: blur(6px); display: grid; place-items: center; padding: 18px;
-    }
-    .player-modal {
-      width: min(860px, 100%); background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; padding: 18px; display: grid; gap: 12px;
-    }
+    .backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 18px; }
+    .player-modal { width: min(860px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; display: grid; gap: 12px; }
     .player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     video { width: 100%; max-height: 70vh; border-radius: 12px; background: #000; }
 
-    .toast {
-      position: fixed; bottom: 22px; right: 22px; z-index: 100;
-      background: var(--card); border: 1px solid rgba(229,9,20,0.55);
-      padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
-    }
+    .toast { position: fixed; bottom: 22px; right: 22px; z-index: 100; background: var(--card); border: 1px solid rgba(229,9,20,0.55); padding: 12px 16px; border-radius: 12px; font-size: 0.9rem; }
   </style>
 </head>
 <body>
-  <header>
-    <a class="brand" href="index.html">
-      <span class="brand-badge">KS</span>
-      <span>КИНО САН · АДМИН</span>
-    </a>
-    <div class="nav-right">
-      <span id="adminRoleBadge" class="badge root" hidden></span>
-      <button type="button" id="adminLogoutBtn" hidden>Гарах</button>
-      <a href="index.html">← Сайт руу буцах</a>
-    </div>
-  </header>
+  <div id="privateShell" hidden>
+    <header>
+      <a class="brand" href="index.html"><span class="brand-badge">KS</span><span>КИНО САН · АДМИН</span></a>
+      <div class="nav-right">
+        <span id="adminRoleBadge" class="badge root" hidden></span>
+        <button type="button" id="adminLogoutBtn" hidden>Гарах</button>
+        <a href="index.html">← Сайт руу буцах</a>
+      </div>
+    </header>
 
-  <section id="adminGate" class="gate-wrap">
-    <form id="adminLoginForm" class="gate-card">
-      <h1>Админ эрхээр нэвтрэх</h1>
-      <p>Зөвхөн админ эрхтэй хаягаар нэвтэрч самбарыг ажиллуулна.</p>
-      <input id="adminPhoneInput" type="tel" placeholder="+976 9429 9283" required />
-      <input id="adminPinInput" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN код (4 орон)" required />
-      <div id="adminGateError" class="error-text"></div>
-      <button type="submit" class="accent">Нэвтрэх</button>
-    </form>
-  </section>
-
-  <main id="adminDashboard" hidden>
-    <section class="stats">
-      <div class="stat-card">
-        <span class="stat-label">Нийт орлого</span>
-        <span id="statIncome" class="stat-val pos">0₮</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Нийт зарлага</span>
-        <span id="statExpense" class="stat-val neg">0₮</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Цэвэр ашиг</span>
-        <span id="statNet" class="stat-val net">0₮</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Нийт кино</span>
-        <span id="statMovies" class="stat-val">0</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Хэрэглэгч</span>
-        <span id="statUsers" class="stat-val">0</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">Идэвхтэй багц</span>
-        <span id="statActive" class="stat-val">0</span>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <h2>Орлого / Зарлага / Ашгийн график (Автомат)</h2>
-          <p style="color:var(--muted);font-size:0.86rem;">
-            Багц сунгах, төлбөр орох болон кино оруулах үед автоматаар бүртгэгдэнэ. Устгах боломжгүй.
-          </p>
-        </div>
-        <div class="chart-legend">
-          <span><i class="legend-dot" style="background:#22c55e;"></i>Орлого</span>
-          <span><i class="legend-dot" style="background:#f87171;"></i>Зарлага</span>
-          <span><i class="legend-dot" style="background:#f59e0b;"></i>Цэвэр ашиг</span>
-        </div>
-      </div>
-
-      <div class="chart-box">
-        <svg id="financeChart" class="chart-svg" viewBox="0 0 780 240" role="img" aria-label="Орлого зарлагын график"></svg>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Төрөл</th>
-              <th>Сар</th>
-              <th>Тайлбар</th>
-              <th>Дүн</th>
-            </tr>
-          </thead>
-          <tbody id="financeBody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="adminAccountsPanel" class="panel" hidden>
-      <div class="panel-head">
-        <div>
-          <h2>Админ эрх олгох & устгах (Зөвхөн Үндсэн Админ)</h2>
-          <p style="color:var(--muted);font-size:0.86rem;">Энэ хэсэг нь энгийн хэрэглэгч биш, зөвхөн админ эрхтэй хаяг үүсгэж устгана.</p>
-        </div>
-      </div>
-
-      <form id="addAdminForm" class="form-grid-admin">
-        <input id="aName" type="text" placeholder="Админы нэр" minlength="2" required />
-        <input id="aPhone" type="tel" placeholder="8 оронтой дугаар (жнь: 99112233)" required />
-        <input id="aPin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN (4 орон)" required />
-        <button type="submit" class="accent">Админ эрх өгөх</button>
+    <section id="adminGate" class="gate-wrap">
+      <form id="adminLoginForm" class="gate-card">
+        <h1>Баталгаажуулалт</h1>
+        <input id="adminPhoneInput" type="tel" autocomplete="off" placeholder="Дугаар" required />
+        <input id="adminPinInput" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN" required />
+        <div id="adminGateError" class="error-text"></div>
+        <button type="submit" class="accent">Орох</button>
       </form>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Нэр</th>
-              <th>Утас</th>
-              <th>Түвшин</th>
-              <th>Үйлдэл</th>
-            </tr>
-          </thead>
-          <tbody id="adminsBody"></tbody>
-        </table>
-      </div>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Хэрэглэгчийн жагсаалт (Хайлт & Багц)</h2>
-        <div class="search-row">
-          <input id="userSearchInput" class="search-input" type="search" placeholder="Нэр эсвэл утасны дугаараар хайх..." />
-          <button id="clearSearchBtn" type="button">Цэвэрлэх</button>
-          <button id="refreshBtn" type="button">Шинэчлэх</button>
+    <main id="adminDashboard" hidden>
+      <section class="stats">
+        <div class="stat-card"><span class="stat-label">Нийт орлого</span><span id="statIncome" class="stat-val pos">0₮</span></div>
+        <div class="stat-card"><span class="stat-label">Нийт зарлага</span><span id="statExpense" class="stat-val neg">0₮</span></div>
+        <div class="stat-card"><span class="stat-label">Цэвэр ашиг</span><span id="statNet" class="stat-val net">0₮</span></div>
+        <div class="stat-card"><span class="stat-label">Нийт кино</span><span id="statMovies" class="stat-val">0</span></div>
+        <div class="stat-card"><span class="stat-label">Хэрэглэгч</span><span id="statUsers" class="stat-val">0</span></div>
+        <div class="stat-card"><span class="stat-label">Идэвхтэй багц</span><span id="statActive" class="stat-val">0</span></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Орлого / Зарлага / Ашгийн график (Автомат)</h2>
+            <p style="color:var(--muted);font-size:0.86rem;">Устгах боломжгүй.</p>
+          </div>
+          <div class="chart-legend">
+            <span><i class="legend-dot" style="background:#22c55e;"></i>Орлого</span>
+            <span><i class="legend-dot" style="background:#f87171;"></i>Зарлага</span>
+            <span><i class="legend-dot" style="background:#f59e0b;"></i>Цэвэр ашиг</span>
+          </div>
         </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Нэр</th>
-              <th>Утас</th>
-              <th>PIN</th>
-              <th>Багц төлөв</th>
-              <th>Үйлдэл</th>
-            </tr>
-          </thead>
-          <tbody id="usersBody"></tbody>
-        </table>
-      </div>
-    </section>
+        <div class="chart-box"><svg id="financeChart" class="chart-svg" viewBox="0 0 780 240"></svg></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Төрөл</th><th>Сар</th><th>Тайлбар</th><th>Дүн</th></tr></thead>
+            <tbody id="financeBody"></tbody>
+          </table>
+        </div>
+      </section>
 
-    <section class="panel">
-      <div>
+      <section id="adminAccountsPanel" class="panel" hidden>
+        <h2>Админ эрх олгох & устгах</h2>
+        <form id="addAdminForm" class="form-grid-admin">
+          <input id="aName" type="text" placeholder="Админы нэр" minlength="2" required />
+          <input id="aPhone" type="tel" placeholder="8 оронтой дугаар" required />
+          <input id="aPin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN (4 орон)" required />
+          <button type="submit" class="accent">Админ эрх өгөх</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Нэр</th><th>Утас</th><th>Түвшин</th><th>Үйлдэл</th></tr></thead>
+            <tbody id="adminsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Хэрэглэгчийн жагсаалт</h2>
+          <div class="search-row">
+            <input id="userSearchInput" class="search-input" type="search" placeholder="Нэр эсвэл дугаараар хайх..." />
+            <button id="clearSearchBtn" type="button">Цэвэрлэх</button>
+            <button id="refreshBtn" type="button">Шинэчлэх</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Нэр</th><th>Утас</th><th>PIN</th><th>Багц төлөв</th><th>Үйлдэл</th></tr></thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
         <h2>Кино нэмэх</h2>
-        <p style="color:var(--muted);font-size:0.84rem;margin-top:4px;">
-          Татаж авсан видео файлыг IndexedDB-д хадгалж, бүртгэлийн зарлагыг автоматаар нэмнэ.
-        </p>
-      </div>
-      <form id="movieForm" class="form-grid-movie">
-        <input id="mTitle" type="text" placeholder="Киноны нэр" required />
-        <input id="mDuration" type="text" placeholder="Цаг (жнь: 1ц 55м)" required />
-        <select id="mGenre">
-          <option value="Drama">Drama</option>
-          <option value="Action">Action</option>
-          <option value="Comedy">Comedy</option>
-          <option value="Thriller">Thriller</option>
-        </select>
-        <input id="mDirector" type="text" placeholder="Зохиогч / Найруулагч" required />
-        <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" required />
-        <button type="submit" class="accent">Оруулах</button>
-      </form>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Нэр</th>
-              <th>Цаг</th>
-              <th>Төрөл</th>
-              <th>Зохиогч</th>
-              <th>Файл</th>
-              <th>Үйлдэл</th>
-            </tr>
-          </thead>
-          <tbody id="moviesBody"></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
+        <form id="movieForm" class="form-grid-movie">
+          <input id="mTitle" type="text" placeholder="Киноны нэр" required />
+          <input id="mDuration" type="text" placeholder="Цаг (жнь: 1ц 55м)" required />
+          <select id="mGenre">
+            <option value="Drama">Drama</option>
+            <option value="Action">Action</option>
+            <option value="Comedy">Comedy</option>
+            <option value="Thriller">Thriller</option>
+          </select>
+          <input id="mDirector" type="text" placeholder="Зохиогч / Найруулагч" required />
+          <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" required />
+          <button type="submit" class="accent">Оруулах</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Нэр</th><th>Цаг</th><th>Төрөл</th><th>Зохиогч</th><th>Файл</th><th>Үйлдэл</th></tr></thead>
+            <tbody id="moviesBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <div id="playerBackdrop" class="backdrop" hidden>
     <div class="player-modal">
-      <div class="player-head">
-        <strong id="playerTitle">Кино</strong>
-        <button type="button" id="closePlayerBtn">Хаах</button>
-      </div>
+      <div class="player-head"><strong id="playerTitle">Кино</strong><button type="button" id="closePlayerBtn">Хаах</button></div>
       <video id="videoPlayer" controls playsinline></video>
     </div>
   </div>
-
   <div id="toast" class="toast" hidden></div>
+
   <script>
+    const SECRET_ENTRY_TOKEN = "ks_94299283";
     const SUPER_ADMIN_PHONE = "+97694299283";
     const SUPER_ADMIN_PIN = "1011";
     const EXTEND_PRICE_MNT = 24900;
@@ -361,36 +260,32 @@
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
     };
 
+    function hasSecretToken() {
+      const params = new URLSearchParams(location.search);
+      const token = params.get("key") || location.hash.replace(/^#/, "");
+      if (token === SECRET_ENTRY_TOKEN) {
+        sessionStorage.setItem("ks_admin_unlock", "1");
+        return true;
+      }
+      return sessionStorage.getItem("ks_admin_unlock") === "1";
+    }
+
     function currentMonthKey(offsetMonths = 0) {
-      const d = new Date();
-      d.setDate(1);
-      d.setMonth(d.getMonth() + offsetMonths);
+      const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offsetMonths);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
 
     function recordFinanceAuto(type, note, amount) {
       const items = readJSON(FINANCE_KEY, []);
-      items.unshift({
-        id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        type,
-        month: currentMonthKey(0),
-        note,
-        amount: Number(amount || 0),
-        auto: true
-      });
+      items.unshift({ id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type, month: currentMonthKey(0), note, amount: Number(amount || 0), auto: true });
       saveJSON(FINANCE_KEY, items);
     }
 
     function getAdmins() {
       const rootEntry = { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, pin: SUPER_ADMIN_PIN, isRoot: true };
       const list = readJSON(ADMINS_KEY, null);
-      if (!Array.isArray(list) || !list.length) {
-        const seed = [rootEntry];
-        saveJSON(ADMINS_KEY, seed);
-        return seed;
-      }
-      const hasRoot = list.some(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE);
-      if (!hasRoot) {
+      if (!Array.isArray(list) || !list.length) { saveJSON(ADMINS_KEY, [rootEntry]); return [rootEntry]; }
+      if (!list.some(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE)) {
         const updated = [rootEntry, ...list];
         saveJSON(ADMINS_KEY, updated);
         return updated;
@@ -398,14 +293,15 @@
       return list;
     }
 
-    function getAdminAuth() {
-      return readJSON(ADMIN_AUTH_KEY, null);
-    }
-
+    const getAdminAuth = () => readJSON(ADMIN_AUTH_KEY, null);
     const isAdminAuthed = () => Boolean(getAdminAuth()?.phone);
     const isSuperAdmin = () => normalizePhone(getAdminAuth()?.phone) === SUPER_ADMIN_PHONE;
 
     function applyAdminGate() {
+      const unlocked = hasSecretToken();
+      document.getElementById("privateShell").hidden = !unlocked;
+      if (!unlocked) return;
+
       const authed = isAdminAuthed();
       const superMode = isSuperAdmin();
       const auth = getAdminAuth();
@@ -415,14 +311,11 @@
       document.getElementById("adminLogoutBtn").hidden = !authed;
       document.getElementById("adminAccountsPanel").hidden = !superMode;
 
-      const roleBadge = document.getElementById("adminRoleBadge");
-      roleBadge.hidden = !authed;
+      const badge = document.getElementById("adminRoleBadge");
+      badge.hidden = !authed;
       if (authed) {
-        roleBadge.textContent = superMode ? "ҮНДСЭН АДМИН" : `АДМИН · ${auth.name || auth.phone}`;
-        renderFinanceAndChart();
-        renderAdmins();
-        renderUsers();
-        renderMovies();
+        badge.textContent = superMode ? "ҮНДСЭН АДМИН" : `АДМИН · ${auth.name || auth.phone}`;
+        renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies();
       }
     }
 
@@ -431,53 +324,37 @@
       const phone = normalizePhone(document.getElementById("adminPhoneInput").value);
       const pin = document.getElementById("adminPinInput").value.trim();
       const err = document.getElementById("adminGateError");
-
       const admins = getAdmins();
       const isRootLogin = phone === SUPER_ADMIN_PHONE && pin === SUPER_ADMIN_PIN;
       const found = isRootLogin
         ? admins.find(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE) || { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, isRoot: true }
         : admins.find(a => normalizePhone(a.phone) === phone && String(a.pin) === pin);
-
-      if (!found) {
-        err.textContent = "Админ эрхтэй хаяг олдсонгүй эсвэл PIN буруу байна.";
-        return;
-      }
+      if (!found) { err.textContent = "Нэвтрэх мэдээлэл буруу байна."; return; }
       err.textContent = "";
-      saveJSON(ADMIN_AUTH_KEY, {
-        phone: isRootLogin ? SUPER_ADMIN_PHONE : normalizePhone(found.phone),
-        name: found.name,
-        isRoot: isRootLogin || Boolean(found.isRoot)
-      });
+      saveJSON(ADMIN_AUTH_KEY, { phone: isRootLogin ? SUPER_ADMIN_PHONE : normalizePhone(found.phone), name: found.name, isRoot: isRootLogin || Boolean(found.isRoot) });
       applyAdminGate();
-      showToast(`Админ эрхээр нэвтэрлээ (${found.name}).`);
     });
 
     document.getElementById("adminLogoutBtn").addEventListener("click", () => {
       localStorage.removeItem(ADMIN_AUTH_KEY);
+      sessionStorage.removeItem("ks_admin_unlock");
       applyAdminGate();
-      showToast("Админ эрхээс гарлаа.");
     });
 
     document.getElementById("addAdminForm").addEventListener("submit", e => {
       e.preventDefault();
-      if (!isSuperAdmin()) { showToast("Зөвхөн үндсэн админ шинэ админ нэмнэ."); return; }
+      if (!isSuperAdmin()) return;
       const name = document.getElementById("aName").value.trim();
       const phone = normalizePhone(document.getElementById("aPhone").value);
       const pin = document.getElementById("aPin").value.trim();
-
-      if (!/^\+976\d{8}$/.test(phone)) { showToast("Утасны дугаар +976 болон 8 оронтой байх ёстой."); return; }
-      if (!/^\d{4}$/.test(pin)) { showToast("PIN код 4 оронтой тоо байх ёстой."); return; }
-
+      if (!/^\+976\d{8}$/.test(phone) || !/^\d{4}$/.test(pin)) { showToast("Дугаар эсвэл PIN буруу."); return; }
       const admins = getAdmins();
-      if (admins.some(a => normalizePhone(a.phone) === phone)) {
-        showToast("Энэ дугаарт админ эрх аль хэдийн олгогдсон байна.");
-        return;
-      }
+      if (admins.some(a => normalizePhone(a.phone) === phone)) { showToast("Аль хэдийн бүртгэлтэй."); return; }
       admins.push({ name, phone, pin, isRoot: false });
       saveJSON(ADMINS_KEY, admins);
       e.target.reset();
       renderAdmins();
-      showToast(`${phone} дугаарт админ эрх олголоо.`);
+      showToast("Админ эрх олголоо.");
     });
 
     document.getElementById("adminsBody").addEventListener("click", e => {
@@ -486,86 +363,42 @@
       if (Number.isNaN(idx)) return;
       const admins = getAdmins();
       const target = admins[idx];
-      if (!target || target.isRoot || normalizePhone(target.phone) === SUPER_ADMIN_PHONE) {
-        showToast("Үндсэн админ хаягийг устгах боломжгүй.");
-        return;
-      }
-      if (!confirm(`${target.phone} админ эрхийг устгах уу?`)) return;
+      if (!target || target.isRoot || normalizePhone(target.phone) === SUPER_ADMIN_PHONE) return;
+      if (!confirm(`${target.phone} эрхийг хасах уу?`)) return;
       admins.splice(idx, 1);
       saveJSON(ADMINS_KEY, admins);
       renderAdmins();
-      showToast("Админ эрх устгагдлаа.");
     });
 
     function renderAdmins() {
       const admins = getAdmins();
-      const body = document.getElementById("adminsBody");
-      body.innerHTML = admins.map((a, idx) => {
+      document.getElementById("adminsBody").innerHTML = admins.map((a, idx) => {
         const isRoot = Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE;
-        return `
-          <tr>
-            <td><strong>${a.name || "—"}</strong></td>
-            <td>${isRoot ? SUPER_ADMIN_PHONE : a.phone}</td>
-            <td><span class="badge ${isRoot ? "root" : "active"}">${isRoot ? "Үндсэн админ" : "Админ"}</span></td>
-            <td>
-              ${isRoot
-                ? `<span style="color:var(--muted);font-size:0.82rem;">Хамгаалагдсан</span>`
-                : `<button type="button" class="danger" data-del-admin="${idx}">Эрх хасах</button>`}
-            </td>
-          </tr>
-        `;
+        return `<tr><td><strong>${a.name || "—"}</strong></td><td>${isRoot ? SUPER_ADMIN_PHONE : a.phone}</td><td><span class="badge ${isRoot ? "root" : "active"}">${isRoot ? "Үндсэн" : "Админ"}</span></td><td>${isRoot ? "—" : `<button type="button" class="danger" data-del-admin="${idx}">Эрх хасах</button>`}</td></tr>`;
       }).join("");
     }
 
     function openMediaDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = () => {
-          if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME);
-        };
+        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME); };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
     }
-    const saveVideoBlob = async (id, file) => {
-      const db = await openMediaDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).put(file, id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    };
-    const getVideoBlob = async id => {
-      const db = await openMediaDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, "readonly");
-        const req = tx.objectStore(STORE_NAME).get(id);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => reject(req.error);
-      });
-    };
-    const deleteVideoBlob = async id => {
-      const db = await openMediaDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).delete(id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    };
+    const saveVideoBlob = async (id, file) => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readwrite"); tx.objectStore(STORE_NAME).put(file, id); tx.oncomplete = r; tx.onerror = () => j(tx.error); }); };
+    const getVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readonly"); const req = tx.objectStore(STORE_NAME).get(id); req.onsuccess = () => r(req.result || null); req.onerror = () => j(req.error); }); };
+    const deleteVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readwrite"); tx.objectStore(STORE_NAME).delete(id); tx.oncomplete = r; tx.onerror = () => j(tx.error); }); };
 
     function renderFinanceAndChart() {
       const items = readJSON(FINANCE_KEY, []);
       const totalIncome = items.filter(i => i.type === "income").reduce((s, i) => s + Number(i.amount || 0), 0);
       const totalExpense = items.filter(i => i.type === "expense").reduce((s, i) => s + Number(i.amount || 0), 0);
       const net = totalIncome - totalExpense;
-
       document.getElementById("statIncome").textContent = fmtMnt(totalIncome);
       document.getElementById("statExpense").textContent = fmtMnt(totalExpense);
       const netEl = document.getElementById("statNet");
-      netEl.textContent = fmtMnt(net);
-      netEl.className = `stat-val ${net >= 0 ? "pos" : "neg"}`;
+      netEl.textContent = fmtMnt(net); netEl.className = `stat-val ${net >= 0 ? "pos" : "neg"}`;
 
       const months = [-5, -4, -3, -2, -1, 0].map(offset => currentMonthKey(offset));
       const series = months.map(m => {
@@ -573,61 +406,24 @@
         const exp = items.filter(i => i.type === "expense" && i.month === m).reduce((s, i) => s + Number(i.amount || 0), 0);
         return { month: m, inc, exp, net: inc - exp };
       });
-
       const maxVal = Math.max(100000, ...series.flatMap(s => [s.inc, s.exp, Math.abs(s.net)]));
       const svg = document.getElementById("financeChart");
       const width = 780, height = 240, padLeft = 64, padRight = 24, padTop = 20, padBottom = 38;
-      const plotW = width - padLeft - padRight;
-      const plotH = height - padTop - padBottom;
-      const stepX = plotW / series.length;
-
+      const plotW = width - padLeft - padRight, plotH = height - padTop - padBottom, stepX = plotW / series.length;
       const gridLines = [0, 0.25, 0.5, 0.75, 1].map(r => {
         const y = padTop + plotH * (1 - r);
-        const label = `${Math.round((maxVal * r) / 1000)}k`;
-        return `
-          <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" />
-          <text x="${padLeft - 10}" y="${y + 4}" text-anchor="end" fill="#8f99ab" font-size="11">${label}</text>
-        `;
+        return `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" /><text x="${padLeft - 10}" y="${y + 4}" text-anchor="end" fill="#8f99ab" font-size="11">${Math.round((maxVal * r) / 1000)}k</text>`;
       }).join("");
-
       const bars = series.map((s, idx) => {
-        const groupX = padLeft + idx * stepX;
-        const barW = Math.min(26, stepX * 0.28);
-        const incH = (s.inc / maxVal) * plotH;
-        const expH = (s.exp / maxVal) * plotH;
-        const cx = groupX + stepX / 2;
-        return `
-          <rect x="${cx - barW - 3}" y="${padTop + plotH - incH}" width="${barW}" height="${incH}" rx="5" fill="#22c55e" opacity="0.9" />
-          <rect x="${cx + 3}" y="${padTop + plotH - expH}" width="${barW}" height="${expH}" rx="5" fill="#f87171" opacity="0.9" />
-          <text x="${cx}" y="${height - 14}" text-anchor="middle" fill="#9aa4b5" font-size="11">${s.month}</text>
-        `;
+        const barW = Math.min(26, stepX * 0.28), incH = (s.inc / maxVal) * plotH, expH = (s.exp / maxVal) * plotH, cx = padLeft + idx * stepX + stepX / 2;
+        return `<rect x="${cx - barW - 3}" y="${padTop + plotH - incH}" width="${barW}" height="${incH}" rx="5" fill="#22c55e" opacity="0.9" /><rect x="${cx + 3}" y="${padTop + plotH - expH}" width="${barW}" height="${expH}" rx="5" fill="#f87171" opacity="0.9" /><text x="${cx}" y="${height - 14}" text-anchor="middle" fill="#9aa4b5" font-size="11">${s.month}</text>`;
       }).join("");
-
-      const points = series.map((s, idx) => {
-        const cx = padLeft + idx * stepX + stepX / 2;
-        const cy = padTop + plotH - (Math.max(0, s.net) / maxVal) * plotH;
-        return `${cx},${cy}`;
-      }).join(" ");
-
-      const dots = series.map((s, idx) => {
-        const cx = padLeft + idx * stepX + stepX / 2;
-        const cy = padTop + plotH - (Math.max(0, s.net) / maxVal) * plotH;
-        return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="#f59e0b" stroke="#090b10" stroke-width="1.5" />`;
-      }).join("");
-
+      const points = series.map((s, idx) => `${padLeft + idx * stepX + stepX / 2},${padTop + plotH - (Math.max(0, s.net) / maxVal) * plotH}`).join(" ");
+      const dots = series.map((s, idx) => `<circle cx="${padLeft + idx * stepX + stepX / 2}" cy="${padTop + plotH - (Math.max(0, s.net) / maxVal) * plotH}" r="4.5" fill="#f59e0b" stroke="#090b10" stroke-width="1.5" />`).join("");
       svg.innerHTML = `${gridLines}${bars}<polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${points}" />${dots}`;
-
-      const body = document.getElementById("financeBody");
-      body.innerHTML = items.length
-        ? items.map(item => `
-            <tr>
-              <td><span class="badge ${item.type}">${item.type === "income" ? "Орлого" : "Зарлага"}</span></td>
-              <td>${item.month}</td>
-              <td>${item.note}</td>
-              <td><strong>${item.type === "income" ? "+" : "-"}${fmtMnt(item.amount)}</strong></td>
-            </tr>
-          `).join("")
-        : `<tr><td colspan="4" style="color:var(--muted);">Автомат бүртгэгдсэн санхүүгийн бичлэг хоосон байна.</td></tr>`;
+      document.getElementById("financeBody").innerHTML = items.length
+        ? items.map(item => `<tr><td><span class="badge ${item.type}">${item.type === "income" ? "Орлого" : "Зарлага"}</span></td><td>${item.month}</td><td>${item.note}</td><td><strong>${item.type === "income" ? "+" : "-"}${fmtMnt(item.amount)}</strong></td></tr>`).join("")
+        : `<tr><td colspan="4" style="color:var(--muted);">Хоосон байна.</td></tr>`;
     }
 
     function renderUsers() {
@@ -635,66 +431,29 @@
       const now = Date.now();
       document.getElementById("statUsers").textContent = users.length;
       document.getElementById("statActive").textContent = users.filter(u => (u.expiresAt || 0) > now).length;
-
       const qRaw = document.getElementById("userSearchInput").value.trim().toLowerCase();
       const qDigits = digitsOnly(qRaw);
-      const filtered = users
-        .map((user, idx) => ({ user, idx }))
-        .filter(({ user }) => {
-          if (!qRaw) return true;
-          const nameMatch = String(user.name || "").toLowerCase().includes(qRaw);
-          const phoneMatch = qDigits ? digitsOnly(user.contact).includes(qDigits) : String(user.contact || "").toLowerCase().includes(qRaw);
-          return nameMatch || phoneMatch;
-        });
-
-      const body = document.getElementById("usersBody");
-      body.innerHTML = filtered.length
+      const filtered = users.map((user, idx) => ({ user, idx })).filter(({ user }) => !qRaw || String(user.name || "").toLowerCase().includes(qRaw) || (qDigits ? digitsOnly(user.contact).includes(qDigits) : String(user.contact || "").toLowerCase().includes(qRaw)));
+      document.getElementById("usersBody").innerHTML = filtered.length
         ? filtered.map(({ user: u, idx }) => {
             const active = (u.expiresAt || 0) > now;
-            return `
-              <tr>
-                <td><strong>${u.name || "—"}</strong></td>
-                <td>${u.contact || "—"}</td>
-                <td>${u.pin || "Хоосон"}</td>
-                <td><span class="badge ${active ? "active" : ""}">${active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй"}</span></td>
-                <td class="actions">
-                  <button type="button" class="ok" data-extend="${idx}">+30 хоног</button>
-                  <button type="button" data-revoke="${idx}">Цуцлах</button>
-                  <button type="button" class="danger" data-del-user="${idx}">Устгах</button>
-                </td>
-              </tr>
-            `;
+            return `<tr><td><strong>${u.name || "—"}</strong></td><td>${u.contact || "—"}</td><td>${u.pin || "—"}</td><td><span class="badge ${active ? "active" : ""}">${active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй"}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
           }).join("")
-        : `<tr><td colspan="5" style="color:var(--muted);">${users.length ? "Хайлтад тохирох хэрэглэгч олдсонгүй." : "Бүртгэлтэй хэрэглэгч байхгүй байна."}</td></tr>`;
+        : `<tr><td colspan="5" style="color:var(--muted);">Хэрэглэгч байхгүй.</td></tr>`;
     }
 
     function renderMovies() {
       const movies = readJSON(MOVIES_KEY, []);
       document.getElementById("statMovies").textContent = movies.length;
-      const body = document.getElementById("moviesBody");
-      body.innerHTML = movies.length
-        ? movies.map((m, idx) => `
-            <tr>
-              <td><strong>${m.title}</strong></td>
-              <td>${m.duration || "—"}</td>
-              <td>${m.genre || "—"}</td>
-              <td>${m.director || "—"}</td>
-              <td>${m.fileName || "—"}</td>
-              <td class="actions">
-                ${m.mediaId ? `<button type="button" class="ok" data-play-movie="${m.mediaId}" data-title="${m.title}">Үзэх</button>` : ""}
-                <button type="button" class="danger" data-del-movie="${idx}">Устгах</button>
-              </td>
-            </tr>
-          `).join("")
-        : `<tr><td colspan="6" style="color:var(--muted);">Киноны жагсаалт хоосон байна.</td></tr>`;
+      document.getElementById("moviesBody").innerHTML = movies.length
+        ? movies.map((m, idx) => `<tr><td><strong>${m.title}</strong></td><td>${m.duration || "—"}</td><td>${m.genre || "—"}</td><td>${m.director || "—"}</td><td>${m.fileName || "—"}</td><td class="actions">${m.mediaId ? `<button type="button" class="ok" data-play-movie="${m.mediaId}" data-title="${m.title}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-movie="${idx}">Устгах</button></td></tr>`).join("")
+        : `<tr><td colspan="6" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
     }
 
     function syncSessionForUser(user) {
       const session = readJSON(SESSION_KEY, null);
       if (session && digitsOnly(session.contact) === digitsOnly(user.contact)) {
-        session.expiresAt = user.expiresAt || 0;
-        session.name = user.name;
-        saveJSON(SESSION_KEY, session);
+        session.expiresAt = user.expiresAt || 0; session.name = user.name; saveJSON(SESSION_KEY, session);
       }
     }
 
@@ -702,69 +461,41 @@
       if (!isAdminAuthed()) return;
       const users = readJSON(USERS_KEY, []);
       if (e.target.dataset.extend !== undefined) {
-        const u = users[Number(e.target.dataset.extend)];
-        if (!u) return;
+        const u = users[Number(e.target.dataset.extend)]; if (!u) return;
         u.expiresAt = Math.max(Date.now(), u.expiresAt || 0) + 30 * DAY_MS;
-        saveJSON(USERS_KEY, users);
-        syncSessionForUser(u);
+        saveJSON(USERS_KEY, users); syncSessionForUser(u);
         recordFinanceAuto("income", `Багц сунгалт (+30 хоног) — ${u.contact}`, EXTEND_PRICE_MNT);
-        renderUsers();
-        renderFinanceAndChart();
-        showToast(`${u.name || u.contact} эрх +30 хоног сунгагдаж, орлого автоматаар бүртгэгдлээ.`);
+        renderUsers(); renderFinanceAndChart(); showToast("Сунгагдлаа.");
       } else if (e.target.dataset.revoke !== undefined) {
-        const u = users[Number(e.target.dataset.revoke)];
-        if (!u) return;
-        u.expiresAt = 0;
-        saveJSON(USERS_KEY, users);
-        syncSessionForUser(u);
-        renderUsers();
-        showToast("Эрхийг цуцаллаа.");
+        const u = users[Number(e.target.dataset.revoke)]; if (!u) return;
+        u.expiresAt = 0; saveJSON(USERS_KEY, users); syncSessionForUser(u); renderUsers(); showToast("Цуцлагдлаа.");
       } else if (e.target.dataset.delUser !== undefined) {
-        const idx = Number(e.target.dataset.delUser);
-        const u = users[idx];
-        if (!u || !confirm(`${u.contact} хэрэглэгчийг устгах уу?`)) return;
-        users.splice(idx, 1);
-        saveJSON(USERS_KEY, users);
-        renderUsers();
-        showToast("Хэрэглэгчийг устгалаа.");
+        const idx = Number(e.target.dataset.delUser); const u = users[idx];
+        if (!u || !confirm(`${u.contact} устгах уу?`)) return;
+        users.splice(idx, 1); saveJSON(USERS_KEY, users); renderUsers(); showToast("Устгагдлаа.");
       }
     });
 
     document.getElementById("movieForm").addEventListener("submit", async e => {
       e.preventDefault();
       if (!isAdminAuthed()) return;
-      const fileInput = document.getElementById("mFile");
-      const file = fileInput.files && fileInput.files[0];
-      if (!file) { showToast("Киноны файлаа сонгоно уу."); return; }
-
+      const file = document.getElementById("mFile").files?.[0];
+      if (!file) return;
       const title = document.getElementById("mTitle").value.trim();
       const mediaId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      try { await saveVideoBlob(mediaId, file); } catch { showToast("Файл хадгалахад алдаа гарлаа."); return; }
-
+      try { await saveVideoBlob(mediaId, file); } catch { showToast("Алдаа гарлаа."); return; }
       const movies = readJSON(MOVIES_KEY, []);
-      movies.unshift({
-        title,
-        duration: document.getElementById("mDuration").value.trim(),
-        genre: document.getElementById("mGenre").value,
-        director: document.getElementById("mDirector").value.trim(),
-        year: new Date().getFullYear(),
-        fileName: file.name,
-        mediaId
-      });
+      movies.unshift({ title, duration: document.getElementById("mDuration").value.trim(), genre: document.getElementById("mGenre").value, director: document.getElementById("mDirector").value.trim(), year: new Date().getFullYear(), fileName: file.name, mediaId });
       saveJSON(MOVIES_KEY, movies);
-      recordFinanceAuto("expense", `Кино оруулах / боловсруулах — ${title}`, MOVIE_UPLOAD_COST_MNT);
-      e.target.reset();
-      renderMovies();
-      renderFinanceAndChart();
-      showToast("Кино нэмэгдэж, зарлага автоматаар бүртгэгдлээ.");
+      recordFinanceAuto("expense", `Кино оруулах — ${title}`, MOVIE_UPLOAD_COST_MNT);
+      e.target.reset(); renderMovies(); renderFinanceAndChart(); showToast("Нэмэгдлээ.");
     });
 
     document.getElementById("moviesBody").addEventListener("click", async e => {
       if (!isAdminAuthed()) return;
       const playId = e.target.dataset.playMovie;
       if (playId) {
-        const blob = await getVideoBlob(playId);
-        if (!blob) { showToast("Видео файл олдсонгүй."); return; }
+        const blob = await getVideoBlob(playId); if (!blob) return;
         if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
         activeObjectUrl = URL.createObjectURL(blob);
         const video = document.getElementById("videoPlayer");
@@ -774,39 +505,23 @@
         video.play().catch(() => {});
         return;
       }
-
       if (e.target.dataset.delMovie === undefined) return;
-      const idx = Number(e.target.dataset.delMovie);
-      const movies = readJSON(MOVIES_KEY, []);
-      const removed = movies[idx];
-      movies.splice(idx, 1);
-      saveJSON(MOVIES_KEY, movies);
+      const idx = Number(e.target.dataset.delMovie); const movies = readJSON(MOVIES_KEY, []);
+      const removed = movies[idx]; movies.splice(idx, 1); saveJSON(MOVIES_KEY, movies);
       if (removed?.mediaId) await deleteVideoBlob(removed.mediaId).catch(() => {});
-      renderMovies();
-      showToast("Кино устгалаа.");
+      renderMovies(); showToast("Устгагдлаа.");
     });
 
     document.getElementById("closePlayerBtn").addEventListener("click", () => {
       const video = document.getElementById("videoPlayer");
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
+      video.pause(); video.removeAttribute("src"); video.load();
       if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
       document.getElementById("playerBackdrop").hidden = true;
     });
 
     document.getElementById("userSearchInput").addEventListener("input", renderUsers);
-    document.getElementById("clearSearchBtn").addEventListener("click", () => {
-      document.getElementById("userSearchInput").value = "";
-      renderUsers();
-    });
-    document.getElementById("refreshBtn").addEventListener("click", () => {
-      renderFinanceAndChart();
-      renderAdmins();
-      renderUsers();
-      renderMovies();
-      showToast("Шинэчлэгдлээ.");
-    });
+    document.getElementById("clearSearchBtn").addEventListener("click", () => { document.getElementById("userSearchInput").value = ""; renderUsers(); });
+    document.getElementById("refreshBtn").addEventListener("click", () => { renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies(); showToast("Шинэчлэгдлээ."); });
 
     getAdmins();
     applyAdminGate();
