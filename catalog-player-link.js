@@ -1,27 +1,51 @@
 (function () {
   const MOVIES_KEY = "kinosan_shared_movies_v1";
 
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function isSafeHttpUrl(url) {
+    if (!url || typeof url !== "string") return false;
+    try {
+      const parsed = new URL(url.trim(), location.origin);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }
+
   function readSharedMovies() {
     try {
       const raw = JSON.parse(localStorage.getItem(MOVIES_KEY) || "[]");
-      return Array.isArray(raw) ? raw : [];
+      if (!Array.isArray(raw)) return [];
+      return raw.map((item, idx) => ({
+        ...item,
+        id: item && item.id != null ? String(item.id) : String(idx),
+        videoUrl: isSafeHttpUrl(item && item.videoUrl) ? item.videoUrl.trim() : ""
+      }));
     } catch {
       return [];
     }
   }
 
-  function buildPlayerUrl(index, movie) {
+  function buildPlayerUrl(movie) {
     const params = new URLSearchParams();
-    params.set("id", String(index));
-    if (movie && movie.videoUrl) {
+    params.set("id", String(movie.id));
+    if (movie.videoUrl) {
       params.set("url", movie.videoUrl);
-      if (movie.title) params.set("title", movie.title);
+      if (movie.title) params.set("title", String(movie.title));
     }
     return `player.html?${params.toString()}`;
   }
 
   function renderSharedMoviesSection() {
-    const movies = readSharedMovies();
+    const movies = readSharedMovies().filter((m) => m.videoUrl);
     if (!movies.length) return;
 
     const host =
@@ -47,16 +71,20 @@
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;">
         ${movies
-          .map(
-            (m, idx) => `
-          <a href="${buildPlayerUrl(idx, m)}"
-             style="display:grid;gap:6px;padding:14px;border-radius:14px;background:#151923;border:1px solid rgba(255,255,255,0.12);color:#f5f7fb;text-decoration:none;">
-            <strong style="font-size:0.98rem;">${m.title || "Нэргүй кино"}</strong>
-            <span style="color:#8f99ab;font-size:0.82rem;">${[m.genre, m.duration, m.director].filter(Boolean).join(" · ") || "Гадаад холбоос"}</span>
-            <span style="color:#86efac;font-size:0.82rem;font-weight:700;">Үзэх →</span>
-          </a>
-        `
-          )
+          .map((m) => {
+            const meta = [m.genre, m.duration, m.director]
+              .filter(Boolean)
+              .map(escapeHtml)
+              .join(" · ");
+            return `
+              <a href="${escapeHtml(buildPlayerUrl(m))}"
+                 style="display:grid;gap:6px;padding:14px;border-radius:14px;background:#151923;border:1px solid rgba(255,255,255,0.12);color:#f5f7fb;text-decoration:none;">
+                <strong style="font-size:0.98rem;">${escapeHtml(m.title || "Нэргүй кино")}</strong>
+                <span style="color:#8f99ab;font-size:0.82rem;">${meta || "Гадаад холбоос"}</span>
+                <span style="color:#86efac;font-size:0.82rem;font-weight:700;">Үзэх →</span>
+              </a>
+            `;
+          })
           .join("")}
       </div>
     `;
@@ -66,11 +94,22 @@
     const movies = readSharedMovies();
     if (!movies.length) return;
 
-    const links = document.querySelectorAll("a[href*='player'], button[data-movie-id], [data-play-url]");
+    const links = document.querySelectorAll(
+      "a[href*='player'], button[data-movie-id], [data-play-url]"
+    );
+
     links.forEach((el, idx) => {
-      const targetIdx = Number(el.dataset.movieId ?? idx);
-      const movie = movies[targetIdx] || movies[0];
-      const href = buildPlayerUrl(movies.indexOf(movie) >= 0 ? movies.indexOf(movie) : 0, movie);
+      if (el.dataset.ksWired === "1") return;
+      el.dataset.ksWired = "1";
+
+      const explicitId = el.dataset.movieId;
+      const movie =
+        (explicitId != null && movies.find((m) => String(m.id) === String(explicitId))) ||
+        movies[idx] ||
+        movies[0];
+
+      if (!movie) return;
+      const href = buildPlayerUrl(movie);
 
       if (el.tagName === "A") {
         el.setAttribute("href", href);
