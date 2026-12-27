@@ -101,10 +101,34 @@
     const gridEl = document.getElementById("playlistGrid");
     let hlsInstance = null;
 
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function isSafeHttpUrl(url) {
+      if (!url || typeof url !== "string") return false;
+      try {
+        const parsed = new URL(url.trim(), location.origin);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+      } catch {
+        return false;
+      }
+    }
+
     function readMovies() {
       try {
         const raw = JSON.parse(localStorage.getItem(MOVIES_KEY) || "[]");
-        return Array.isArray(raw) ? raw : [];
+        if (!Array.isArray(raw)) return [];
+        return raw.map((item, idx) => ({
+          ...item,
+          id: item && item.id != null ? String(item.id) : String(idx),
+          videoUrl: isSafeHttpUrl(item && item.videoUrl) ? item.videoUrl.trim() : ""
+        }));
       } catch {
         return [];
       }
@@ -124,21 +148,23 @@
       video.removeAttribute("src");
       video.load();
 
-      if (!url) {
-        statusEl.textContent = "Энэ кинонд холбоос бүртгэгдээгүй байна.";
+      if (!isSafeHttpUrl(url)) {
+        titleEl.textContent = label || "Кино";
+        statusEl.textContent = "Буруу эсвэл аюулгүй бус холбоос байна.";
         return;
       }
 
-      const isHls = /\.m3u8(\?.*)?$/i.test(url);
+      const cleanUrl = url.trim();
+      const isHls = /\.m3u8(\?.*)?$/i.test(cleanUrl);
       if (isHls && window.Hls && window.Hls.isSupported()) {
         hlsInstance = new window.Hls();
-        hlsInstance.loadSource(url);
+        hlsInstance.loadSource(cleanUrl);
         hlsInstance.attachMedia(video);
         hlsInstance.on(window.Hls.Events.ERROR, (_, data) => {
           if (data.fatal) statusEl.textContent = "HLS урсгал ачаалж чадсангүй.";
         });
       } else {
-        video.src = url;
+        video.src = cleanUrl;
       }
 
       titleEl.textContent = label || "Кино";
@@ -149,47 +175,61 @@
       statusEl.textContent = "Видео тоглосонгүй — R2 Public URL эсвэл CORS тохиргоогоо шалгана уу.";
     });
 
-    function renderPlaylist(movies, activeIndex) {
+    function renderPlaylist(movies, activeId) {
       if (!movies.length) {
         gridEl.innerHTML = `<p class="meta">Одоогоор кино бүртгэгдээгүй байна. Админ хэсгээс холбоос нэмнэ үү.</p>`;
         return;
       }
-      gridEl.innerHTML = movies.map((m, idx) => `
-        <button type="button" class="item-btn ${idx === activeIndex ? "active" : ""}" data-idx="${idx}">
-          <span class="item-title">${m.title || "Нэргүй кино"}</span>
-          <span class="item-sub">${[m.genre, m.duration, m.director].filter(Boolean).join(" · ") || "URL"}</span>
-        </button>
-      `).join("");
+      gridEl.innerHTML = movies.map((m) => {
+        const sub = [m.genre, m.duration, m.director].filter(Boolean).map(escapeHtml).join(" · ") || "URL";
+        const activeClass = activeId && String(m.id) === String(activeId) ? "active" : "";
+        return `
+          <button type="button" class="item-btn ${activeClass}" data-id="${escapeHtml(m.id)}">
+            <span class="item-title">${escapeHtml(m.title || "Нэргүй кино")}</span>
+            <span class="item-sub">${sub}</span>
+          </button>
+        `;
+      }).join("");
     }
 
     const params = new URLSearchParams(location.search);
     const directUrl = params.get("url");
+    const requestedId = params.get("id");
     const movies = readMovies();
-    const startIdx = Math.max(0, Math.min(Number(params.get("id") || 0), Math.max(0, movies.length - 1)));
+    const matchedMovie =
+      (requestedId != null && movies.find((m) => String(m.id) === String(requestedId))) ||
+      (directUrl && movies.find((m) => m.videoUrl === directUrl.trim())) ||
+      movies[0] ||
+      null;
 
-    renderPlaylist(movies, directUrl ? -1 : startIdx);
-
-    if (directUrl) {
-      metaEl.textContent = "Шууд холбоос";
-      loadSource(directUrl, params.get("title") || "Гадаад видео");
-    } else if (movies[startIdx]) {
-      const m = movies[startIdx];
-      metaEl.textContent = [m.genre, m.duration, m.director, m.year].filter(Boolean).join(" · ");
-      loadSource(m.videoUrl, m.title);
+    if (directUrl && isSafeHttpUrl(directUrl)) {
+      const label = params.get("title") || (matchedMovie && matchedMovie.title) || "Гадаад видео";
+      metaEl.textContent = matchedMovie
+        ? [matchedMovie.genre, matchedMovie.duration, matchedMovie.director, matchedMovie.year].filter(Boolean).join(" · ")
+        : "Шууд холбоос";
+      renderPlaylist(movies, matchedMovie ? matchedMovie.id : "");
+      loadSource(directUrl, label);
+    } else if (matchedMovie) {
+      metaEl.textContent = [matchedMovie.genre, matchedMovie.duration, matchedMovie.director, matchedMovie.year].filter(Boolean).join(" · ");
+      renderPlaylist(movies, matchedMovie.id);
+      loadSource(matchedMovie.videoUrl, matchedMovie.title);
+    } else {
+      renderPlaylist(movies, "");
+      statusEl.textContent = "Кино бүртгэгдээгүй байна.";
     }
 
-    gridEl.addEventListener("click", e => {
+    gridEl.addEventListener("click", (e) => {
       const btn = e.target.closest(".item-btn");
       if (!btn) return;
-      const idx = Number(btn.dataset.idx);
-      const m = movies[idx];
+      const m = movies.find((item) => String(item.id) === String(btn.dataset.id));
       if (!m) return;
       const nextUrl = new URL(location.href);
       nextUrl.searchParams.delete("url");
-      nextUrl.searchParams.set("id", String(idx));
+      nextUrl.searchParams.delete("title");
+      nextUrl.searchParams.set("id", String(m.id));
       history.replaceState(null, "", nextUrl.toString());
       metaEl.textContent = [m.genre, m.duration, m.director, m.year].filter(Boolean).join(" · ");
-      renderPlaylist(movies, idx);
+      renderPlaylist(movies, m.id);
       loadSource(m.videoUrl, m.title);
     });
   </script>
