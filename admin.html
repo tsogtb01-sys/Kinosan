@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex,nofollow" />
-  <title></title>
+  <title>Кино Сан</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='30'%3EKS%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
       --bg: #07090d;
@@ -107,114 +108,112 @@
   </style>
 </head>
 <body>
-  <div id="privateShell" hidden>
-    <header>
-      <a class="brand" href="index.html"><span class="brand-badge">KS</span><span>КИНО САН · АДМИН</span></a>
-      <div class="nav-right">
-        <span id="adminRoleBadge" class="badge root" hidden></span>
-        <button type="button" id="adminLogoutBtn" hidden>Гарах</button>
-        <a href="index.html">← Сайт руу буцах</a>
-      </div>
-    </header>
+  <header>
+    <a class="brand" href="index.html"><span class="brand-badge">KS</span><span>КИНО САН</span></a>
+    <div class="nav-right">
+      <span id="adminRoleBadge" class="badge root" hidden></span>
+      <button type="button" id="adminLogoutBtn" hidden>Гарах</button>
+      <a href="index.html">← Сайт руу буцах</a>
+    </div>
+  </header>
 
-    <section id="adminGate" class="gate-wrap">
-      <form id="adminLoginForm" class="gate-card">
-        <h1>Баталгаажуулалт</h1>
-        <input id="adminPhoneInput" type="tel" autocomplete="off" placeholder="Дугаар" required />
-        <input id="adminPinInput" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN" required />
-        <div id="adminGateError" class="error-text"></div>
-        <button type="submit" class="accent">Орох</button>
-      </form>
+  <section id="adminGate" class="gate-wrap">
+    <form id="adminLoginForm" class="gate-card">
+      <h1>Нэвтрэх</h1>
+      <input id="adminPhoneInput" type="tel" autocomplete="off" placeholder="Дугаар" required />
+      <input id="adminPinInput" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN" required />
+      <div id="adminGateError" class="error-text"></div>
+      <button type="submit" class="accent">Нэвтрэх</button>
+    </form>
+  </section>
+
+  <main id="adminDashboard" hidden>
+    <section class="stats">
+      <div class="stat-card"><span class="stat-label">Нийт орлого</span><span id="statIncome" class="stat-val pos">0₮</span></div>
+      <div class="stat-card"><span class="stat-label">Нийт зарлага</span><span id="statExpense" class="stat-val neg">0₮</span></div>
+      <div class="stat-card"><span class="stat-label">Цэвэр ашиг</span><span id="statNet" class="stat-val net">0₮</span></div>
+      <div class="stat-card"><span class="stat-label">Нийт кино</span><span id="statMovies" class="stat-val">0</span></div>
+      <div class="stat-card"><span class="stat-label">Хэрэглэгч</span><span id="statUsers" class="stat-val">0</span></div>
+      <div class="stat-card"><span class="stat-label">Идэвхтэй багц</span><span id="statActive" class="stat-val">0</span></div>
     </section>
 
-    <main id="adminDashboard" hidden>
-      <section class="stats">
-        <div class="stat-card"><span class="stat-label">Нийт орлого</span><span id="statIncome" class="stat-val pos">0₮</span></div>
-        <div class="stat-card"><span class="stat-label">Нийт зарлага</span><span id="statExpense" class="stat-val neg">0₮</span></div>
-        <div class="stat-card"><span class="stat-label">Цэвэр ашиг</span><span id="statNet" class="stat-val net">0₮</span></div>
-        <div class="stat-card"><span class="stat-label">Нийт кино</span><span id="statMovies" class="stat-val">0</span></div>
-        <div class="stat-card"><span class="stat-label">Хэрэглэгч</span><span id="statUsers" class="stat-val">0</span></div>
-        <div class="stat-card"><span class="stat-label">Идэвхтэй багц</span><span id="statActive" class="stat-val">0</span></div>
-      </section>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Орлого / Зарлага / Ашгийн график (Автомат)</h2>
+          <p style="color:var(--muted);font-size:0.86rem;">Устгах боломжгүй.</p>
+        </div>
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:#22c55e;"></i>Орлого</span>
+          <span><i class="legend-dot" style="background:#f87171;"></i>Зарлага</span>
+          <span><i class="legend-dot" style="background:#f59e0b;"></i>Цэвэр ашиг</span>
+        </div>
+      </div>
+      <div class="chart-box"><svg id="financeChart" class="chart-svg" viewBox="0 0 780 240"></svg></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Төрөл</th><th>Сар</th><th>Тайлбар</th><th>Дүн</th></tr></thead>
+          <tbody id="financeBody"></tbody>
+        </table>
+      </div>
+    </section>
 
-      <section class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>Орлого / Зарлага / Ашгийн график (Автомат)</h2>
-            <p style="color:var(--muted);font-size:0.86rem;">Устгах боломжгүй.</p>
-          </div>
-          <div class="chart-legend">
-            <span><i class="legend-dot" style="background:#22c55e;"></i>Орлого</span>
-            <span><i class="legend-dot" style="background:#f87171;"></i>Зарлага</span>
-            <span><i class="legend-dot" style="background:#f59e0b;"></i>Цэвэр ашиг</span>
-          </div>
-        </div>
-        <div class="chart-box"><svg id="financeChart" class="chart-svg" viewBox="0 0 780 240"></svg></div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Төрөл</th><th>Сар</th><th>Тайлбар</th><th>Дүн</th></tr></thead>
-            <tbody id="financeBody"></tbody>
-          </table>
-        </div>
-      </section>
+    <section id="adminAccountsPanel" class="panel" hidden>
+      <h2>Админ эрх олгох & устгах</h2>
+      <form id="addAdminForm" class="form-grid-admin">
+        <input id="aName" type="text" placeholder="Нэр" minlength="2" required />
+        <input id="aPhone" type="tel" placeholder="Дугаар" required />
+        <input id="aPin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN" required />
+        <button type="submit" class="accent">Админ эрх өгөх</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Нэр</th><th>Утас</th><th>Түвшин</th><th>Үйлдэл</th></tr></thead>
+          <tbody id="adminsBody"></tbody>
+        </table>
+      </div>
+    </section>
 
-      <section id="adminAccountsPanel" class="panel" hidden>
-        <h2>Админ эрх олгох & устгах</h2>
-        <form id="addAdminForm" class="form-grid-admin">
-          <input id="aName" type="text" placeholder="Админы нэр" minlength="2" required />
-          <input id="aPhone" type="tel" placeholder="8 оронтой дугаар" required />
-          <input id="aPin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN (4 орон)" required />
-          <button type="submit" class="accent">Админ эрх өгөх</button>
-        </form>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Нэр</th><th>Утас</th><th>Түвшин</th><th>Үйлдэл</th></tr></thead>
-            <tbody id="adminsBody"></tbody>
-          </table>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Хэрэглэгчийн жагсаалт</h2>
+        <div class="search-row">
+          <input id="userSearchInput" class="search-input" type="search" placeholder="Нэр эсвэл дугаараар хайх..." />
+          <button id="clearSearchBtn" type="button">Цэвэрлэх</button>
+          <button id="refreshBtn" type="button">Шинэчлэх</button>
         </div>
-      </section>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Нэр</th><th>Утас</th><th>PIN</th><th>Багц төлөв</th><th>Үйлдэл</th></tr></thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </section>
 
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Хэрэглэгчийн жагсаалт</h2>
-          <div class="search-row">
-            <input id="userSearchInput" class="search-input" type="search" placeholder="Нэр эсвэл дугаараар хайх..." />
-            <button id="clearSearchBtn" type="button">Цэвэрлэх</button>
-            <button id="refreshBtn" type="button">Шинэчлэх</button>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Нэр</th><th>Утас</th><th>PIN</th><th>Багц төлөв</th><th>Үйлдэл</th></tr></thead>
-            <tbody id="usersBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="panel">
-        <h2>Кино нэмэх</h2>
-        <form id="movieForm" class="form-grid-movie">
-          <input id="mTitle" type="text" placeholder="Киноны нэр" required />
-          <input id="mDuration" type="text" placeholder="Цаг (жнь: 1ц 55м)" required />
-          <select id="mGenre">
-            <option value="Drama">Drama</option>
-            <option value="Action">Action</option>
-            <option value="Comedy">Comedy</option>
-            <option value="Thriller">Thriller</option>
-          </select>
-          <input id="mDirector" type="text" placeholder="Зохиогч / Найруулагч" required />
-          <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" required />
-          <button type="submit" class="accent">Оруулах</button>
-        </form>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Нэр</th><th>Цаг</th><th>Төрөл</th><th>Зохиогч</th><th>Файл</th><th>Үйлдэл</th></tr></thead>
-            <tbody id="moviesBody"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-  </div>
+    <section class="panel">
+      <h2>Кино нэмэх</h2>
+      <form id="movieForm" class="form-grid-movie">
+        <input id="mTitle" type="text" placeholder="Киноны нэр" required />
+        <input id="mDuration" type="text" placeholder="Цаг" required />
+        <select id="mGenre">
+          <option value="Drama">Drama</option>
+          <option value="Action">Action</option>
+          <option value="Comedy">Comedy</option>
+          <option value="Thriller">Thriller</option>
+        </select>
+        <input id="mDirector" type="text" placeholder="Зохиогч" required />
+        <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" required />
+        <button type="submit" class="accent">Оруулах</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Нэр</th><th>Цаг</th><th>Төрөл</th><th>Зохиогч</th><th>Файл</th><th>Үйлдэл</th></tr></thead>
+          <tbody id="moviesBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 
   <div id="playerBackdrop" class="backdrop" hidden>
     <div class="player-modal">
@@ -225,7 +224,6 @@
   <div id="toast" class="toast" hidden></div>
 
   <script>
-    const SECRET_ENTRY_TOKEN = "ks_94299283";
     const SUPER_ADMIN_PHONE = "+97694299283";
     const SUPER_ADMIN_PIN = "1011";
     const EXTEND_PRICE_MNT = 24900;
@@ -260,16 +258,6 @@
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
     };
 
-    function hasSecretToken() {
-      const params = new URLSearchParams(location.search);
-      const token = params.get("key") || location.hash.replace(/^#/, "");
-      if (token === SECRET_ENTRY_TOKEN) {
-        sessionStorage.setItem("ks_admin_unlock", "1");
-        return true;
-      }
-      return sessionStorage.getItem("ks_admin_unlock") === "1";
-    }
-
     function currentMonthKey(offsetMonths = 0) {
       const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offsetMonths);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -298,10 +286,6 @@
     const isSuperAdmin = () => normalizePhone(getAdminAuth()?.phone) === SUPER_ADMIN_PHONE;
 
     function applyAdminGate() {
-      const unlocked = hasSecretToken();
-      document.getElementById("privateShell").hidden = !unlocked;
-      if (!unlocked) return;
-
       const authed = isAdminAuthed();
       const superMode = isSuperAdmin();
       const auth = getAdminAuth();
@@ -337,7 +321,6 @@
 
     document.getElementById("adminLogoutBtn").addEventListener("click", () => {
       localStorage.removeItem(ADMIN_AUTH_KEY);
-      sessionStorage.removeItem("ks_admin_unlock");
       applyAdminGate();
     });
 
