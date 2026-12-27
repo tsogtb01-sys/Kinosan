@@ -90,6 +90,7 @@
       font: inherit; font-size: 0.84rem; font-weight: 700; color: var(--text);
       background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; cursor: pointer; white-space: nowrap;
     }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.danger { background: rgba(127,29,29,0.28); border-color: rgba(248,113,113,0.4); color: #fca5a5; }
     button.ok { background: rgba(20,83,45,0.32); border-color: rgba(34,197,94,0.45); color: #86efac; }
@@ -199,7 +200,7 @@
 
     <section class="panel">
       <div class="panel-head">
-        <h2>Кино нэмэх (Жанр, Постер, Видео)</h2>
+        <h2>Кино нэмэх (Автомат R2 Upload)</h2>
         <button type="button" class="danger" id="clearMoviesBtn">Бүх киног устгах</button>
       </div>
       <form id="movieForm" class="form-grid-movie">
@@ -214,21 +215,21 @@
         </select>
         <input id="mCustomGenre" type="text" placeholder="Шинэ жанрын нэр" hidden />
         <input id="mDirector" type="text" placeholder="Зохиогч" required />
-        <input id="mPosterUrl" type="url" placeholder="Постер зургийн холбоос (https://...)" class="span-2" />
+        <input id="mPosterUrl" type="url" placeholder="Постер URL (сонголтоор, файл сонговол автоматаар бөглөгдөнө)" class="span-2" />
         <label class="file-field">
-          <span>Постер зураг (файл)</span>
+          <span>Постер зураг (файл → R2)</span>
           <input id="mPosterFile" type="file" accept="image/*" />
         </label>
         <div class="poster-preview-row">
           <img id="posterPreview" class="poster-preview" alt="Постер" hidden />
           <button type="button" id="clearPosterBtn" hidden>Зураг арилгах</button>
         </div>
-        <input id="mUrl" type="url" placeholder="Видео холбоос (https://...mp4)" class="span-2" />
+        <input id="mUrl" type="url" placeholder="Видео URL (сонголтоор, файл сонговол автоматаар бөглөгдөнө)" class="span-2" />
         <label class="file-field">
-          <span>Видео файл</span>
+          <span>Видео файл (→ R2)</span>
           <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" />
         </label>
-        <button type="submit" class="accent">Оруулах</button>
+        <button type="submit" id="movieSubmitBtn" class="accent">Оруулах</button>
       </form>
       <div class="table-wrap">
         <table>
@@ -265,6 +266,7 @@
     const DAY_MS = 24 * 60 * 60 * 1000;
 
     const MOVIES_API = "/api/movies";
+    const UPLOAD_API = "/api/upload";
     const ADMIN_API_KEY_STORAGE = "mnkino_admin_api_key";
 
     let toastTimer = null;
@@ -285,8 +287,9 @@
     const showToast = m => {
       const el = document.getElementById("toast");
       el.textContent = m; el.hidden = false;
-      clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
     };
+    const escAttr = s => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
     if (!localStorage.getItem(CLEANED_KEY)) {
       localStorage.removeItem(MOVIES_KEY);
@@ -300,6 +303,30 @@
         if (key) sessionStorage.setItem(ADMIN_API_KEY_STORAGE, key);
       }
       return key;
+    }
+
+    async function apiUploadFile(file, folder) {
+      const adminKey = getAdminApiKey();
+      if (!adminKey) throw new Error("ADMIN_API_KEY оруулаагүй байна.");
+      const res = await fetch(UPLOAD_API, {
+        method: "POST",
+        headers: {
+          "x-admin-key": adminKey,
+          "x-file-name": file.name || "upload.bin",
+          "x-folder": folder,
+          "content-type": file.type || "application/octet-stream",
+        },
+        body: file,
+      });
+      if (res.status === 401) {
+        sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
+        throw new Error("ADMIN_API_KEY буруу байна.");
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || `Upload алдаа (${res.status})`);
+      }
+      return data.url;
     }
 
     async function apiListMovies() {
@@ -320,7 +347,10 @@
         body: JSON.stringify(payload),
       });
       if (res.status === 401) sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
-      if (!res.ok) throw new Error(`POST /api/movies -> ${res.status}`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `POST /api/movies -> ${res.status}`);
+      }
       return res.json();
     }
 
@@ -433,7 +463,7 @@
       const admins = getAdmins();
       document.getElementById("adminsBody").innerHTML = admins.map((a, idx) => {
         const isRoot = Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE;
-        return `<tr><td><strong>${a.name || "—"}</strong></td><td>${isRoot ? SUPER_ADMIN_PHONE : a.phone}</td><td><span class="badge ${isRoot ? "root" : "active"}">${isRoot ? "Үндсэн" : "Админ"}</span></td><td>${isRoot ? "—" : `<button type="button" class="danger" data-del-admin="${idx}">Эрх хасах</button>`}</td></tr>`;
+        return `<tr><td><strong>${escAttr(a.name || "—")}</strong></td><td>${isRoot ? SUPER_ADMIN_PHONE : escAttr(a.phone)}</td><td><span class="badge ${isRoot ? "root" : "active"}">${isRoot ? "Үндсэн" : "Админ"}</span></td><td>${isRoot ? "—" : `<button type="button" class="danger" data-del-admin="${idx}">Эрх хасах</button>`}</td></tr>`;
       }).join("");
     }
 
@@ -445,7 +475,6 @@
         req.onerror = () => reject(req.error);
       });
     }
-    const saveVideoBlob = async (id, file) => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readwrite"); tx.objectStore(STORE_NAME).put(file, id); tx.oncomplete = r; tx.onerror = () => j(tx.error); }); };
     const getVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readonly"); const req = tx.objectStore(STORE_NAME).get(id); req.onsuccess = () => r(req.result || null); req.onerror = () => j(req.error); }); };
     const deleteVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readwrite"); tx.objectStore(STORE_NAME).delete(id); tx.oncomplete = r; tx.onerror = () => j(tx.error); }); };
 
@@ -481,7 +510,7 @@
       const dots = series.map((s, idx) => `<circle cx="${padLeft + idx * stepX + stepX / 2}" cy="${padTop + plotH - (Math.max(0, s.net) / maxVal) * plotH}" r="4.5" fill="#f59e0b" stroke="#090b10" stroke-width="1.5" />`).join("");
       svg.innerHTML = `${gridLines}${bars}<polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${points}" />${dots}`;
       document.getElementById("financeBody").innerHTML = items.length
-        ? items.map(item => `<tr><td><span class="badge ${item.type}">${item.type === "income" ? "Орлого" : "Зарлага"}</span></td><td>${item.month}</td><td>${item.note}</td><td><strong>${item.type === "income" ? "+" : "-"}${fmtMnt(item.amount)}</strong></td></tr>`).join("")
+        ? items.map(item => `<tr><td><span class="badge ${item.type}">${item.type === "income" ? "Орлого" : "Зарлага"}</span></td><td>${escAttr(item.month)}</td><td>${escAttr(item.note)}</td><td><strong>${item.type === "income" ? "+" : "-"}${fmtMnt(item.amount)}</strong></td></tr>`).join("")
         : `<tr><td colspan="4" style="color:var(--muted);">Хоосон байна.</td></tr>`;
     }
 
@@ -496,7 +525,7 @@
       document.getElementById("usersBody").innerHTML = filtered.length
         ? filtered.map(({ user: u, idx }) => {
             const active = (u.expiresAt || 0) > now;
-            return `<tr><td><strong>${u.name || "—"}</strong></td><td>${u.contact || "—"}</td><td>${u.pin || "—"}</td><td><span class="badge ${active ? "active" : ""}">${active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй"}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" class="revoke" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
+            return `<tr><td><strong>${escAttr(u.name || "—")}</strong></td><td>${escAttr(u.contact || "—")}</td><td>${escAttr(u.pin || "—")}</td><td><span class="badge ${active ? "active" : ""}">${active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй"}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" class="revoke" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
           }).join("")
         : `<tr><td colspan="5" style="color:var(--muted);">Хэрэглэгч байхгүй.</td></tr>`;
     }
@@ -522,12 +551,12 @@
             const fileName = m.file_name || m.fileName || "";
             const mediaId = m.media_id || m.mediaId || "";
             const poster = m.poster_url || m.poster || "";
-            const srcLabel = videoUrl ? "Гадаад URL" : (fileName || "—");
+            const srcLabel = videoUrl ? "R2 / URL" : (fileName || "—");
             const canPlay = Boolean(videoUrl || mediaId);
             const posterCell = poster
-              ? `<img class="thumb-poster" src="${String(poster).replace(/"/g, "&quot;")}" alt="${String(m.title || "").replace(/"/g, "&quot;")}" />`
+              ? `<img class="thumb-poster" src="${escAttr(poster)}" alt="${escAttr(m.title || "")}" />`
               : `<span class="badge">—</span>`;
-            return `<tr><td>${posterCell}</td><td><strong>${m.title}</strong></td><td>${m.duration || "—"}</td><td>${m.genre || "—"}</td><td>${m.director || "—"}</td><td>${srcLabel}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${m.id ?? ""}" data-del-movie="${idx}">Устгах</button></td></tr>`;
+            return `<tr><td>${posterCell}</td><td><strong>${escAttr(m.title)}</strong></td><td>${escAttr(m.duration || "—")}</td><td>${escAttr(m.genre || "—")}</td><td>${escAttr(m.director || "—")}</td><td>${escAttr(srcLabel)}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${escAttr(m.id ?? "")}" data-del-movie="${idx}">Устгах</button></td></tr>`;
           }).join("")
         : `<tr><td colspan="7" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
     }
@@ -545,6 +574,9 @@
     const mPosterFile = document.getElementById("mPosterFile");
     const posterPreview = document.getElementById("posterPreview");
     const clearPosterBtn = document.getElementById("clearPosterBtn");
+    const mUrl = document.getElementById("mUrl");
+    const mFile = document.getElementById("mFile");
+    const movieSubmitBtn = document.getElementById("movieSubmitBtn");
 
     function syncPosterPreview() {
       const src = uploadedPosterDataUrl || mPosterUrl.value.trim();
@@ -584,152 +616,164 @@
       syncPosterPreview();
     });
 
-    document.getElementById("clearMoviesBtn").addEventListener("click", async () => {
-      if (!isAdminAuthed()) return;
-      if (!confirm("Бүх киног устгах уу?")) return;
-      const movies = cachedMovies.length ? cachedMovies : readJSON(MOVIES_KEY, []);
-      for (const m of movies) {
-        if (m?.id !== undefined && m?.id !== null && m?.id !== "") {
-          await apiRemoveMovie(m.id).catch(() => {});
-        }
-        const mediaId = m?.media_id || m?.mediaId;
-        if (mediaId) await deleteVideoBlob(mediaId).catch(() => {});
-      }
-      saveJSON(MOVIES_KEY, []);
-      await renderMovies();
-      showToast("Бүх кино устгагдлаа.");
-    });
-
-    document.getElementById("usersBody").addEventListener("click", e => {
-      if (!isAdminAuthed()) return;
-      const users = readJSON(USERS_KEY, []);
-      if (e.target.dataset.extend !== undefined) {
-        const u = users[Number(e.target.dataset.extend)]; if (!u) return;
-        u.expiresAt = Math.max(Date.now(), u.expiresAt || 0) + 30 * DAY_MS;
-        saveJSON(USERS_KEY, users); syncSessionForUser(u);
-        recordFinanceAuto("income", `Багц сунгалт (+30 хоног) — ${u.contact}`, EXTEND_PRICE_MNT);
-        renderUsers(); renderFinanceAndChart(); showToast("Сунгагдлаа.");
-      } else if (e.target.dataset.revoke !== undefined) {
-        const u = users[Number(e.target.dataset.revoke)]; if (!u) return;
-        u.expiresAt = 0; saveJSON(USERS_KEY, users); syncSessionForUser(u); renderUsers(); showToast("Цуцлагдлаа.");
-      } else if (e.target.dataset.delUser !== undefined) {
-        const idx = Number(e.target.dataset.delUser); const u = users[idx];
-        if (!u || !confirm(`${u.contact} устгах уу?`)) return;
-        users.splice(idx, 1); saveJSON(USERS_KEY, users); renderUsers(); showToast("Устгагдлаа.");
-      }
-    });
-
     document.getElementById("movieForm").addEventListener("submit", async e => {
       e.preventDefault();
-      if (!isAdminAuthed()) return;
-      const videoUrl = document.getElementById("mUrl").value.trim();
-      const file = document.getElementById("mFile").files?.[0] || null;
-      if (!videoUrl && !file) { showToast("Видео холбоос эсвэл файл оруулна уу."); return; }
-
-      const genre = mGenreSelect.value === "__custom"
-        ? (mCustomGenre.value.trim() || "Бусад")
-        : mGenreSelect.value;
-      const poster = uploadedPosterDataUrl || mPosterUrl.value.trim();
       const title = document.getElementById("mTitle").value.trim();
       const duration = document.getElementById("mDuration").value.trim();
+      const genre = mGenreSelect.value === "__custom" ? mCustomGenre.value.trim() : mGenreSelect.value;
       const director = document.getElementById("mDirector").value.trim();
 
-      let mediaId = null;
-      if (file) {
-        mediaId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await saveVideoBlob(mediaId, file);
-      }
+      const posterFile = mPosterFile.files?.[0] || null;
+      const videoFile = mFile.files?.[0] || null;
+
+      let posterUrl = mPosterUrl.value.trim();
+      let videoUrl = mUrl.value.trim();
+
+      if (!posterFile && !posterUrl) { showToast("Постер зураг сонгох эсвэл URL оруулна уу."); return; }
+      if (!videoFile && !videoUrl) { showToast("Видео файл сонгох эсвэл URL оруулна уу."); return; }
+      if (!genre) { showToast("Жанр оруулна уу."); return; }
+
+      movieSubmitBtn.disabled = true;
+      const origLabel = movieSubmitBtn.textContent;
 
       try {
+        if (posterFile) {
+          movieSubmitBtn.textContent = "Постер хуулж байна...";
+          posterUrl = await apiUploadFile(posterFile, "posters");
+          mPosterUrl.value = posterUrl;
+        }
+        if (videoFile) {
+          movieSubmitBtn.textContent = "Видео хуулж байна...";
+          videoUrl = await apiUploadFile(videoFile, "videos");
+          mUrl.value = videoUrl;
+        }
+
+        movieSubmitBtn.textContent = "Хадгалж байна...";
         await apiInsertMovie({
           title,
           duration,
           genre,
           director,
-          poster_url: poster || null,
-          video_url: videoUrl || null,
+          poster_url: posterUrl,
+          video_url: videoUrl,
+          file_name: videoFile ? videoFile.name : "",
         });
-        recordFinanceAuto("expense", `Кино оруулалт — ${title}`, MOVIE_UPLOAD_COST_MNT);
+
+        recordFinanceAuto("expense", `Кино оруулсан: ${title}`, MOVIE_UPLOAD_COST_MNT);
+
         e.target.reset();
-        uploadedPosterDataUrl = "";
         mCustomGenre.hidden = true;
         mCustomGenre.required = false;
+        uploadedPosterDataUrl = "";
         syncPosterPreview();
-        await renderMovies();
         renderFinanceAndChart();
-        showToast("Кино нэмэгдлээ.");
+        await renderMovies();
+        showToast("Кино R2 болон мэдээллийн санд хадгалагдлаа.");
       } catch (err) {
         console.error(err);
-        showToast(`Хадгалахад алдаа: ${err.message}`);
+        showToast(err.message || "Оруулахад алдаа гарлаа.");
+      } finally {
+        movieSubmitBtn.disabled = false;
+        movieSubmitBtn.textContent = origLabel;
+      }
+    });
+
+    document.getElementById("clearMoviesBtn").addEventListener("click", async () => {
+      if (!cachedMovies.length) { showToast("Устгах кино байхгүй."); return; }
+      if (!confirm("Бүх киног устгах уу?")) return;
+      try {
+        for (const m of cachedMovies) {
+          if (m.id !== undefined && m.id !== null) await apiRemoveMovie(m.id);
+          const mediaId = m.media_id || m.mediaId;
+          if (mediaId) await deleteVideoBlob(mediaId).catch(() => {});
+        }
+        await renderMovies();
+        showToast("Бүх кино устгагдлаа.");
+      } catch (err) {
+        console.error(err);
+        showToast("Устгахад алдаа гарлаа.");
       }
     });
 
     document.getElementById("moviesBody").addEventListener("click", async e => {
-      if (!isAdminAuthed()) return;
-      const movies = cachedMovies.length ? cachedMovies : readJSON(MOVIES_KEY, []);
-
-      if (e.target.dataset.playIdx !== undefined) {
-        const movie = movies[Number(e.target.dataset.playIdx)];
-        if (!movie) return;
-        const video = document.getElementById("videoPlayer");
+      const playIdx = e.target.dataset.playIdx;
+      if (playIdx !== undefined) {
+        const m = cachedMovies[Number(playIdx)];
+        if (!m) return;
+        const player = document.getElementById("videoPlayer");
+        document.getElementById("playerTitle").textContent = m.title || "Кино";
         if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
-        const videoUrl = movie.video_url || movie.videoUrl || "";
-        const mediaId = movie.media_id || movie.mediaId || "";
+        const videoUrl = m.video_url || m.videoUrl || "";
+        const mediaId = m.media_id || m.mediaId || "";
         if (videoUrl) {
-          video.src = videoUrl;
+          player.src = videoUrl;
         } else if (mediaId) {
           const blob = await getVideoBlob(mediaId);
-          if (!blob) { showToast("Локал видео олдсонгүй."); return; }
+          if (!blob) { showToast("Видео олдсонгүй."); return; }
           activeObjectUrl = URL.createObjectURL(blob);
-          video.src = activeObjectUrl;
+          player.src = activeObjectUrl;
         }
-        document.getElementById("playerTitle").textContent = movie.title || "Кино";
         document.getElementById("playerBackdrop").hidden = false;
-        video.play().catch(() => {});
+        player.play().catch(() => {});
         return;
       }
 
-      if (e.target.dataset.delMovie === undefined) return;
-      const idx = Number(e.target.dataset.delMovie);
-      const target = movies[idx];
-      const id = e.target.dataset.delId || target?.id;
-      if (!confirm(`${target?.title || "Кино"} устгах уу?`)) return;
-
-      try {
-        if (id !== undefined && id !== null && id !== "") {
+      const delIdx = e.target.dataset.delMovie;
+      if (delIdx !== undefined) {
+        const m = cachedMovies[Number(delIdx)];
+        const id = e.target.dataset.delId || m?.id;
+        if (!id) return;
+        if (!confirm(`"${m?.title || "Кино"}" устгах уу?`)) return;
+        try {
           await apiRemoveMovie(id);
+          const mediaId = m?.media_id || m?.mediaId;
+          if (mediaId) await deleteVideoBlob(mediaId).catch(() => {});
+          await renderMovies();
+          showToast("Кино устгагдлаа.");
+        } catch (err) {
+          console.error(err);
+          showToast("Устгахад алдаа гарлаа.");
         }
-        const mediaId = target?.media_id || target?.mediaId;
-        if (mediaId) await deleteVideoBlob(mediaId).catch(() => {});
-        await renderMovies();
-        showToast("Устгагдлаа.");
-      } catch (err) {
-        console.error(err);
-        showToast(`Устгахад алдаа: ${err.message}`);
       }
     });
 
     document.getElementById("closePlayerBtn").addEventListener("click", () => {
-      const video = document.getElementById("videoPlayer");
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
+      const player = document.getElementById("videoPlayer");
+      player.pause();
+      player.removeAttribute("src");
       if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
       document.getElementById("playerBackdrop").hidden = true;
     });
 
+    document.getElementById("usersBody").addEventListener("click", e => {
+      const users = readJSON(USERS_KEY, []);
+      if (e.target.dataset.extend !== undefined) {
+        const idx = Number(e.target.dataset.extend);
+        const u = users[idx]; if (!u) return;
+        const base = Math.max(Date.now(), Number(u.expiresAt || 0));
+        u.expiresAt = base + 30 * DAY_MS;
+        saveJSON(USERS_KEY, users); syncSessionForUser(u);
+        recordFinanceAuto("income", `Багц сунгалт (+30 хоног): ${u.contact}`, EXTEND_PRICE_MNT);
+        renderUsers(); renderFinanceAndChart(); showToast("+30 хоног сунгалаа.");
+      } else if (e.target.dataset.revoke !== undefined) {
+        const idx = Number(e.target.dataset.revoke);
+        const u = users[idx]; if (!u) return;
+        u.expiresAt = 0;
+        saveJSON(USERS_KEY, users); syncSessionForUser(u);
+        renderUsers(); showToast("Багц цуцаллаа.");
+      } else if (e.target.dataset.delUser !== undefined) {
+        const idx = Number(e.target.dataset.delUser);
+        const u = users[idx]; if (!u) return;
+        if (!confirm(`${u.contact} хэрэглэгчийг устгах уу?`)) return;
+        users.splice(idx, 1);
+        saveJSON(USERS_KEY, users);
+        renderUsers(); showToast("Хэрэглэгч устгагдлаа.");
+      }
+    });
+
     document.getElementById("userSearchInput").addEventListener("input", renderUsers);
-    document.getElementById("clearSearchBtn").addEventListener("click", () => {
-      document.getElementById("userSearchInput").value = "";
-      renderUsers();
-    });
-    document.getElementById("refreshBtn").addEventListener("click", async () => {
-      renderFinanceAndChart();
-      renderAdmins();
-      renderUsers();
-      await renderMovies();
-      showToast("Шинэчлэгдлээ.");
-    });
+    document.getElementById("clearSearchBtn").addEventListener("click", () => { document.getElementById("userSearchInput").value = ""; renderUsers(); });
+    document.getElementById("refreshBtn").addEventListener("click", async () => { renderFinanceAndChart(); renderUsers(); await renderMovies(); showToast("Шинэчлэгдлээ."); });
 
     applyAdminGate();
   </script>
