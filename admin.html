@@ -17,7 +17,7 @@
       --danger: #f87171;
       --border: rgba(255, 255, 255, 0.11);
     }
-- { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -72,14 +72,20 @@
     .chart-svg { width: 100%; min-width: 620px; height: 240px; display: block; }
 
     .form-grid-admin { display: grid; grid-template-columns: 1.4fr 1.2fr 0.9fr auto; gap: 10px; align-items: center; }
-    .form-grid-movie { display: grid; grid-template-columns: 1.4fr 0.9fr 0.9fr 1.2fr 1.8fr 1.3fr auto; gap: 10px; align-items: center; }
-    @media (max-width: 1100px) { .form-grid-admin, .form-grid-movie { grid-template-columns: 1fr 1fr; } }
+    .form-grid-movie { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: center; }
+    .form-grid-movie .span-2 { grid-column: span 2; }
+    @media (max-width: 1100px) { .form-grid-movie { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 760px) { .form-grid-admin, .form-grid-movie { grid-template-columns: 1fr; } .form-grid-movie .span-2 { grid-column: auto; } }
 
     input, select {
       font: inherit; font-size: 0.9rem; color: var(--text); background: var(--card);
       border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; outline: none; width: 100%;
     }
     input[type="file"] { padding: 7px 10px; font-size: 0.82rem; color: var(--muted); }
+    .file-field { display: grid; gap: 4px; font-size: 0.78rem; color: var(--muted); }
+    .poster-preview-row { display: flex; align-items: center; gap: 12px; }
+    .poster-preview { width: 48px; height: 72px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); background: var(--card); }
+    .thumb-poster { width: 42px; height: 62px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border); background: var(--card); display: block; }
     button {
       font: inherit; font-size: 0.84rem; font-weight: 700; color: var(--text);
       background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px; cursor: pointer; white-space: nowrap;
@@ -192,24 +198,41 @@
     </section>
 
     <section class="panel">
-      <h2>Кино нэмэх (URL эсвэл файл)</h2>
+      <div class="panel-head">
+        <h2>Кино нэмэх (Жанр, Постер, Видео)</h2>
+        <button type="button" class="danger" id="clearMoviesBtn">Бүх киног устгах</button>
+      </div>
       <form id="movieForm" class="form-grid-movie">
         <input id="mTitle" type="text" placeholder="Киноны нэр" required />
-        <input id="mDuration" type="text" placeholder="Цаг" required />
+        <input id="mDuration" type="text" placeholder="Цаг (ж: 1ц 50м)" required />
         <select id="mGenre">
           <option value="Drama">Drama</option>
           <option value="Action">Action</option>
           <option value="Comedy">Comedy</option>
           <option value="Thriller">Thriller</option>
+          <option value="__custom">+ Шинэ жанр</option>
         </select>
+        <input id="mCustomGenre" type="text" placeholder="Шинэ жанрын нэр" hidden />
         <input id="mDirector" type="text" placeholder="Зохиогч" required />
-        <input id="mUrl" type="url" placeholder="Видео холбоос (https://...mp4)" />
-        <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" />
+        <input id="mPosterUrl" type="url" placeholder="Постер зургийн холбоос (https://...)" class="span-2" />
+        <label class="file-field">
+          <span>Постер зураг (файл)</span>
+          <input id="mPosterFile" type="file" accept="image/*" />
+        </label>
+        <div class="poster-preview-row">
+          <img id="posterPreview" class="poster-preview" alt="Постер" hidden />
+          <button type="button" id="clearPosterBtn" hidden>Зураг арилгах</button>
+        </div>
+        <input id="mUrl" type="url" placeholder="Видео холбоос (https://...mp4)" class="span-2" />
+        <label class="file-field">
+          <span>Видео файл</span>
+          <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" />
+        </label>
         <button type="submit" class="accent">Оруулах</button>
       </form>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Нэр</th><th>Цаг</th><th>Төрөл</th><th>Зохиогч</th><th>Эх сурвалж</th><th>Үйлдэл</th></tr></thead>
+          <thead><tr><th>Постер</th><th>Нэр</th><th>Цаг</th><th>Төрөл</th><th>Зохиогч</th><th>Эх сурвалж</th><th>Үйлдэл</th></tr></thead>
           <tbody id="moviesBody"></tbody>
         </table>
       </div>
@@ -235,6 +258,7 @@
     const USERS_KEY = "kinosan_users_v1";
     const SESSION_KEY = "kinosan_member_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
+    const CLEANED_KEY = "kinosan_legacy_cleaned_v1";
     const FINANCE_KEY = "kinosan_finance_v1";
     const DB_NAME = "kinosan_media_db";
     const STORE_NAME = "videos";
@@ -242,6 +266,7 @@
 
     let toastTimer = null;
     let activeObjectUrl = null;
+    let uploadedPosterDataUrl = "";
 
     const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
     const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -258,6 +283,11 @@
       el.textContent = m; el.hidden = false;
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
     };
+
+    if (!localStorage.getItem(CLEANED_KEY)) {
+      localStorage.removeItem(MOVIES_KEY);
+      localStorage.setItem(CLEANED_KEY, "1");
+    }
 
     function currentMonthKey(offsetMonths = 0) {
       const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offsetMonths);
@@ -433,9 +463,12 @@
         ? movies.map((m, idx) => {
             const srcLabel = m.videoUrl ? "Гадаад URL" : (m.fileName || "—");
             const canPlay = Boolean(m.videoUrl || m.mediaId);
-            return `<tr><td><strong>${m.title}</strong></td><td>${m.duration || "—"}</td><td>${m.genre || "—"}</td><td>${m.director || "—"}</td><td>${srcLabel}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-movie="${idx}">Устгах</button></td></tr>`;
+            const posterCell = m.poster
+              ? `<img class="thumb-poster" src="${String(m.poster).replace(/"/g, "&quot;")}" alt="${String(m.title || "").replace(/"/g, "&quot;")}" />`
+              : `<span class="badge">—</span>`;
+            return `<tr><td>${posterCell}</td><td><strong>${m.title}</strong></td><td>${m.duration || "—"}</td><td>${m.genre || "—"}</td><td>${m.director || "—"}</td><td>${srcLabel}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-movie="${idx}">Устгах</button></td></tr>`;
           }).join("")
-        : `<tr><td colspan="6" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
+        : `<tr><td colspan="7" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
     }
 
     function syncSessionForUser(user) {
@@ -444,6 +477,63 @@
         session.expiresAt = user.expiresAt || 0; session.name = user.name; saveJSON(SESSION_KEY, session);
       }
     }
+
+    const mGenreSelect = document.getElementById("mGenre");
+    const mCustomGenre = document.getElementById("mCustomGenre");
+    const mPosterUrl = document.getElementById("mPosterUrl");
+    const mPosterFile = document.getElementById("mPosterFile");
+    const posterPreview = document.getElementById("posterPreview");
+    const clearPosterBtn = document.getElementById("clearPosterBtn");
+
+    function syncPosterPreview() {
+      const src = uploadedPosterDataUrl || mPosterUrl.value.trim();
+      if (src) {
+        posterPreview.src = src;
+        posterPreview.hidden = false;
+        clearPosterBtn.hidden = false;
+      } else {
+        posterPreview.removeAttribute("src");
+        posterPreview.hidden = true;
+        clearPosterBtn.hidden = true;
+      }
+    }
+
+    mGenreSelect.addEventListener("change", () => {
+      const isCustom = mGenreSelect.value === "__custom";
+      mCustomGenre.hidden = !isCustom;
+      mCustomGenre.required = isCustom;
+      if (isCustom) mCustomGenre.focus();
+    });
+
+    mPosterUrl.addEventListener("input", syncPosterPreview);
+    mPosterFile.addEventListener("change", e => {
+      const file = e.target.files?.[0];
+      if (!file) { uploadedPosterDataUrl = ""; syncPosterPreview(); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        uploadedPosterDataUrl = String(reader.result || "");
+        syncPosterPreview();
+      };
+      reader.readAsDataURL(file);
+    });
+    clearPosterBtn.addEventListener("click", () => {
+      uploadedPosterDataUrl = "";
+      mPosterUrl.value = "";
+      mPosterFile.value = "";
+      syncPosterPreview();
+    });
+
+    document.getElementById("clearMoviesBtn").addEventListener("click", async () => {
+      if (!isAdminAuthed()) return;
+      if (!confirm("Бүх киног устгах уу?")) return;
+      const movies = readJSON(MOVIES_KEY, []);
+      for (const m of movies) {
+        if (m?.mediaId) await deleteVideoBlob(m.mediaId).catch(() => {});
+      }
+      saveJSON(MOVIES_KEY, []);
+      renderMovies();
+      showToast("Бүх кино устгагдлаа.");
+    });
 
     document.getElementById("usersBody").addEventListener("click", e => {
       if (!isAdminAuthed()) return;
@@ -471,6 +561,10 @@
       const file = document.getElementById("mFile").files?.[0] || null;
       if (!videoUrl && !file) { showToast("Видео холбоос эсвэл файл оруулна уу."); return; }
 
+      const genre = mGenreSelect.value === "__custom"
+        ? (mCustomGenre.value.trim() || "Бусад")
+        : mGenreSelect.value;
+      const poster = uploadedPosterDataUrl || mPosterUrl.value.trim();
       const title = document.getElementById("mTitle").value.trim();
       let mediaId = null;
       if (!videoUrl && file) {
@@ -482,16 +576,22 @@
       movies.unshift({
         title,
         duration: document.getElementById("mDuration").value.trim(),
-        genre: document.getElementById("mGenre").value,
+        genre,
         director: document.getElementById("mDirector").value.trim(),
         year: new Date().getFullYear(),
+        poster,
         videoUrl: videoUrl || "",
         fileName: file ? file.name : "",
         mediaId
       });
       saveJSON(MOVIES_KEY, movies);
       recordFinanceAuto("expense", `Кино оруулах — ${title}`, MOVIE_UPLOAD_COST_MNT);
-      e.target.reset(); renderMovies(); renderFinanceAndChart(); showToast("Нэмэгдлээ.");
+      e.target.reset();
+      mCustomGenre.hidden = true;
+      mCustomGenre.required = false;
+      uploadedPosterDataUrl = "";
+      syncPosterPreview();
+      renderMovies(); renderFinanceAndChart(); showToast("Нэмэгдлээ.");
     });
 
     document.getElementById("moviesBody").addEventListener("click", async e => {
