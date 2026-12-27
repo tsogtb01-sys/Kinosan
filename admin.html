@@ -153,7 +153,7 @@
     <form id="adminLoginForm" class="gate-card">
       <h1>Админ эрхээр нэвтрэх</h1>
       <p>Зөвхөн админ эрхтэй хаягаар нэвтэрч самбарыг ажиллуулна.</p>
-      <input id="adminPhoneInput" type="tel" placeholder="+976 9900 0000" required />
+      <input id="adminPhoneInput" type="tel" placeholder="+976 9429 9283" required />
       <input id="adminPinInput" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN код (4 орон)" required />
       <div id="adminGateError" class="error-text"></div>
       <button type="submit" class="accent">Нэвтрэх</button>
@@ -382,11 +382,20 @@
     }
 
     function getAdmins() {
+      const rootEntry = { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, pin: SUPER_ADMIN_PIN, isRoot: true };
       const list = readJSON(ADMINS_KEY, null);
-      if (Array.isArray(list) && list.length) return list;
-      const seed = [{ name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, pin: SUPER_ADMIN_PIN, isRoot: true }];
-      saveJSON(ADMINS_KEY, seed);
-      return seed;
+      if (!Array.isArray(list) || !list.length) {
+        const seed = [rootEntry];
+        saveJSON(ADMINS_KEY, seed);
+        return seed;
+      }
+      const hasRoot = list.some(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE);
+      if (!hasRoot) {
+        const updated = [rootEntry, ...list];
+        saveJSON(ADMINS_KEY, updated);
+        return updated;
+      }
+      return list;
     }
 
     function getAdminAuth() {
@@ -424,13 +433,21 @@
       const err = document.getElementById("adminGateError");
 
       const admins = getAdmins();
-      const found = admins.find(a => normalizePhone(a.phone) === phone && String(a.pin) === pin);
+      const isRootLogin = phone === SUPER_ADMIN_PHONE && pin === SUPER_ADMIN_PIN;
+      const found = isRootLogin
+        ? admins.find(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE) || { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, isRoot: true }
+        : admins.find(a => normalizePhone(a.phone) === phone && String(a.pin) === pin);
+
       if (!found) {
         err.textContent = "Админ эрхтэй хаяг олдсонгүй эсвэл PIN буруу байна.";
         return;
       }
       err.textContent = "";
-      saveJSON(ADMIN_AUTH_KEY, { phone: normalizePhone(found.phone), name: found.name, isRoot: Boolean(found.isRoot) });
+      saveJSON(ADMIN_AUTH_KEY, {
+        phone: isRootLogin ? SUPER_ADMIN_PHONE : normalizePhone(found.phone),
+        name: found.name,
+        isRoot: isRootLogin || Boolean(found.isRoot)
+      });
       applyAdminGate();
       showToast(`Админ эрхээр нэвтэрлээ (${found.name}).`);
     });
@@ -488,7 +505,7 @@
         return `
           <tr>
             <td><strong>${a.name || "—"}</strong></td>
-            <td>${a.phone}</td>
+            <td>${isRoot ? SUPER_ADMIN_PHONE : a.phone}</td>
             <td><span class="badge ${isRoot ? "root" : "active"}">${isRoot ? "Үндсэн админ" : "Админ"}</span></td>
             <td>
               ${isRoot
