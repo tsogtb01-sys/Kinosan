@@ -678,7 +678,6 @@
           director,
           poster_url: posterUrl || null,
           video_url: videoUrl || null,
-          file_name: mFile.files?.[0]?.name || null,
         };
 
         await apiInsertMovie(payload);
