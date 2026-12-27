@@ -4,18 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Кино Сан — Админ самбар</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='30'%3EKS%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
-      --bg: #090b10;
-      --surface: #121722;
-      --card: #161c2a;
+      --bg: #07090d;
+      --surface: #0f1218;
+      --card: #151923;
       --text: #f5f7fb;
-      --muted: #9aa4b5;
+      --muted: #8f99ab;
       --accent: #e50914;
-      --ok: #22c55e;
-      --warn: #f59e0b;
+      --green: #22c55e;
+      --amber: #f59e0b;
       --danger: #f87171;
-      --border: rgba(255, 255, 255, 0.12);
+      --border: rgba(255, 255, 255, 0.11);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
@@ -23,456 +24,517 @@
       font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 28px 18px 72px;
       line-height: 1.5;
+      min-height: 100vh;
     }
-    .wrap { max-width: 1140px; margin: 0 auto; display: grid; gap: 20px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 22px;
-      display: grid;
-      gap: 14px;
+    header {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 24px; background: rgba(11, 14, 20, 0.9); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
     }
-    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    input, select, textarea, button {
-      font: inherit;
-      color: var(--text);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 0.92rem;
-      outline: none;
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text); text-decoration: none; }
+    .brand-badge { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; font-size: 0.84rem; }
+    .nav-right { display: flex; gap: 10px; align-items: center; }
+    .nav-right a {
+      color: var(--text); text-decoration: none; font-size: 0.86rem; font-weight: 600;
+      padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card);
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-    button { cursor: pointer; font-weight: 700; }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.active-tab { background: #fff; color: #090b10; border-color: #fff; }
-    button.danger { border-color: rgba(248, 113, 113, 0.45); color: #fca5a5; }
-    button.small { padding: 6px 10px; font-size: 0.82rem; }
+    main { max-width: 1260px; margin: 0 auto; padding: 28px 20px 80px; display: grid; gap: 22px; }
 
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
-    .kpi span { color: var(--muted); font-size: 0.84rem; }
-    .kpi strong { display: block; font-size: 1.45rem; margin-top: 6px; }
-
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-    .span-2 { grid-column: span 2; }
-    @media (max-width: 640px) { .span-2 { grid-column: span 1; } }
-
-    .file-drop {
-      border: 1px dashed rgba(255, 255, 255, 0.25);
-      border-radius: 12px;
-      padding: 14px;
-      background: var(--surface);
-      display: grid;
-      gap: 8px;
+    .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 1120px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; display: grid; gap: 4px;
     }
-    .file-meta { color: var(--muted); font-size: 0.85rem; }
+    .stat-label { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+    .stat-val { font-size: 1.5rem; font-weight: 800; }
+    .stat-val.pos { color: #86efac; }
+    .stat-val.neg { color: #fca5a5; }
+    .stat-val.net { color: #fde68a; }
 
-    .pill {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      border: 1px solid var(--border);
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 22px; display: grid; gap: 16px;
     }
-    .pill.paid { color: #86efac; border-color: rgba(34, 197, 94, 0.45); background: rgba(34, 197, 94, 0.12); }
-    .pill.pending { color: #fde68a; border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); }
-    .pill.refunded { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .panel h2 { font-size: 1.18rem; }
 
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .chart-legend { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 0.84rem; color: var(--muted); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; margin-right: 6px; }
+    .chart-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; overflow-x: auto;
+    }
+    .chart-svg { width: 100%; min-width: 620px; height: 240px; display: block; }
+
+    .form-grid-finance {
+      display: grid; grid-template-columns: 1fr 1fr 2fr 1.1fr auto; gap: 10px; align-items: center;
+    }
+    .form-grid-movie {
+      display: grid; grid-template-columns: 2fr 1fr 0.8fr 1fr auto; gap: 10px; align-items: center;
+    }
+    @media (max-width: 860px) {
+      .form-grid-finance, .form-grid-movie { grid-template-columns: 1fr 1fr; }
+    }
+    input, select {
+      font: inherit; font-size: 0.9rem; color: var(--text); background: var(--card);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; outline: none;
+    }
+    button {
+      font: inherit; font-size: 0.84rem; font-weight: 700; color: var(--text);
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 14px; cursor: pointer; white-space: nowrap;
+    }
+    button.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { background: rgba(127,29,29,0.28); border-color: rgba(248,113,113,0.4); color: #fca5a5; }
+    button.ok { background: rgba(20,83,45,0.32); border-color: rgba(34,197,94,0.45); color: #86efac; }
+
     .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .badge {
+      display: inline-block; font-size: 0.74rem; font-weight: 700; padding: 3px 9px;
+      border-radius: 999px; border: 1px solid var(--border); color: var(--muted);
+    }
+    .badge.active { border-color: rgba(34,197,94,0.45); color: #86efac; background: rgba(20,83,45,0.25); }
+    .badge.income { border-color: rgba(34,197,94,0.4); color: #86efac; }
+    .badge.expense { border-color: rgba(248,113,113,0.4); color: #fca5a5; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .toast {
-      position: fixed; bottom: 20px; right: 20px; z-index: 50;
-      background: var(--surface); border: 1px solid rgba(229, 9, 20, 0.55);
+      position: fixed; bottom: 22px; right: 22px; z-index: 80;
+      background: var(--card); border: 1px solid rgba(229,9,20,0.55);
       padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <form id="gate" class="card" style="max-width:420px;margin:56px auto;width:100%;">
-      <h2>Админ нэвтрэх</h2>
-      <p style="color:var(--muted);font-size:0.9rem;">Demo нэвтрэлт — бодит хамгаалалтад сервер дээр role шалгана.</p>
-      <input id="adminEmail" type="email" placeholder="admin@example.com" required />
-      <input id="adminPin" type="password" placeholder="Нууц код (demo: 2026)" required />
-      <button type="submit" class="primary">Нэвтрэх</button>
-      <p id="gateMsg" style="color:var(--danger);font-size:0.88rem;"></p>
-    </form>
+  <header>
+    <a class="brand" href="index.html">
+      <span class="brand-badge">KS</span>
+      <span>КИНО САН · АДМИН</span>
+    </a>
+    <div class="nav-right">
+      <a href="index.html">← Сайт руу буцах</a>
+    </div>
+  </header>
 
-    <div id="panel" hidden class="wrap">
-      <div class="card row-between">
+  <main>
+    <section class="stats">
+      <div class="stat-card">
+        <span class="stat-label">Нийт орлого</span>
+        <span id="statIncome" class="stat-val pos">0₮</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Нийт зарлага</span>
+        <span id="statExpense" class="stat-val neg">0₮</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Цэвэр ашиг</span>
+        <span id="statNet" class="stat-val net">0₮</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Нийт кино</span>
+        <span id="statMovies" class="stat-val">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Хэрэглэгч</span>
+        <span id="statUsers" class="stat-val">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Идэвхтэй багц</span>
+        <span id="statActive" class="stat-val">0</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
         <div>
-          <h2>Админ самбар</h2>
-          <p id="adminWho" style="color:var(--muted);font-size:0.9rem;"></p>
+          <h2>Орлого / Зарлагын график</h2>
+          <p style="color:var(--muted);font-size:0.86rem;">Сүүлийн 6 сарын орлого, зарлага болон цэвэр ашгийн харьцуулалт</p>
         </div>
-        <div class="tabs">
-          <button class="active-tab" data-tab="dashboard">Dashboard</button>
-          <button data-tab="movies">Кино нэмэх &amp; Файл</button>
-          <button data-tab="finance">Санхүү шалгах</button>
-          <button id="adminLogoutBtn">Гарах</button>
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:#22c55e;"></i>Орлого</span>
+          <span><i class="legend-dot" style="background:#f87171;"></i>Зарлага</span>
+          <span><i class="legend-dot" style="background:#f59e0b;"></i>Цэвэр ашиг</span>
         </div>
       </div>
 
-      <!-- TAB 1: DASHBOARD -->
-      <section id="tab-dashboard" class="wrap">
-        <div class="kpis">
-          <div class="kpi"><span>Нийт кино</span><strong id="kpiMovies">0</strong></div>
-          <div class="kpi"><span>Идэвхтэй гишүүнчлэл</span><strong id="kpiActiveSubs">0</strong></div>
-          <div class="kpi"><span>Баталгаажсан орлого</span><strong id="kpiRevenue">0₮</strong></div>
-          <div class="kpi"><span>Хүлээгдэж буй төлбөр</span><strong id="kpiPending">0₮</strong></div>
-        </div>
+      <div class="chart-box">
+        <svg id="financeChart" class="chart-svg" viewBox="0 0 780 240" role="img" aria-label="Орлого зарлагын график"></svg>
+      </div>
 
-        <div class="card row-between">
-          <div>
-            <div style="color:var(--muted);font-size:0.85rem;">Хэрэглэгчийн эрхийн удирдлага</div>
-            <div id="memberStatus" style="font-weight:700;margin-top:4px;">—</div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="small" data-extend="30">+30 хоног</button>
-            <button class="small" data-extend="90">+90 хоног</button>
-            <button class="small" data-extend="180">+180 хоног</button>
-            <button class="small" data-extend="365">+365 хоног</button>
-            <button class="small danger" data-extend="0">Цуцлах</button>
-          </div>
-        </div>
-      </section>
+      <form id="financeForm" class="form-grid-finance">
+        <select id="fType">
+          <option value="income">Орлого</option>
+          <option value="expense">Зарлага</option>
+        </select>
+        <input id="fMonth" type="month" required />
+        <input id="fNote" type="text" placeholder="Тайлбар (жнь: Багцын борлуулалт, Сервер)" required />
+        <input id="fAmount" type="number" min="100" step="100" placeholder="Дүн (₮)" required />
+        <button type="submit" class="accent">Бүртгэх</button>
+      </form>
 
-      <!-- TAB 2: MOVIES + FILE UPLOAD -->
-      <section id="tab-movies" class="wrap" hidden>
-        <div class="card">
-          <h3>Шинэ кино нэмэх</h3>
-          <form id="movieForm" class="form-grid">
-            <input id="mTitle" placeholder="Киноны нэр" required />
-            <input id="mAuthor" placeholder="Зохиолч / Найруулагчийн нэр" required />
-            <select id="mGenre">
-              <option value="Action">Action</option>
-              <option value="Drama">Drama</option>
-              <option value="Sci-Fi">Sci-Fi</option>
-            </select>
-            <input id="mYear" type="number" min="1900" max="2035" value="2026" required />
-            <input id="mDuration" placeholder="Цаг, хугацаа (ж: 2ц 04м)" value="2ц 04м" required />
-            <input id="mVideoUrl" placeholder="Видео холбоос (заавал биш)" />
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Төрөл</th>
+              <th>Сар</th>
+              <th>Тайлбар</th>
+              <th>Дүн</th>
+              <th>Үйлдэл</th>
+            </tr>
+          </thead>
+          <tbody id="financeBody"></tbody>
+        </table>
+      </div>
+    </section>
 
-            <div class="file-drop span-2">
-              <label for="mVideoFile" style="font-weight:700;font-size:0.9rem;">Видео файл оруулах (MP4 / MKV / MOV)</label>
-              <input id="mVideoFile" type="file" accept="video/*" />
-              <div id="videoFileInfo" class="file-meta">Файл сонгогдоогүй байна.</div>
-            </div>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Хэрэглэгчийн удирдлага</h2>
+        <button id="refreshBtn" type="button">Шинэчлэх</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Нэр</th>
+              <th>Утас</th>
+              <th>PIN</th>
+              <th>Багц төлөв</th>
+              <th>Үйлдэл</th>
+            </tr>
+          </thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </section>
 
-            <div class="file-drop span-2">
-              <label for="mPosterFile" style="font-weight:700;font-size:0.9rem;">Постер зураг оруулах (JPG / PNG / WEBP)</label>
-              <input id="mPosterFile" type="file" accept="image/*" />
-              <div id="posterFileInfo" class="file-meta">Постер сонгогдоогүй байна.</div>
-            </div>
-
-            <div class="span-2" style="display:flex;justify-content:flex-end;">
-              <button class="primary" type="submit">Кино хадгалах</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="card">
-          <h3>Бүртгэгдсэн кинонууд</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Нэр</th>
-                  <th>Зохиолч</th>
-                  <th>Жанр</th>
-                  <th>Он</th>
-                  <th>Хугацаа</th>
-                  <th>Файл</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="movieRows"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 3: FINANCE CHECK -->
-      <section id="tab-finance" class="wrap" hidden>
-        <div class="card">
-          <div class="row-between">
-            <div>
-              <h3>Санхүү &amp; Төлбөр шалгах</h3>
-              <p style="color:var(--muted);font-size:0.88rem;">Гүйлгээний төлөвийг шалгаж баталгаажуулахад хэрэглэгчийн эрх сунгагдана.</p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <select id="txFilter">
-                <option value="all">Бүх төлөв</option>
-                <option value="paid">Баталгаажсан</option>
-                <option value="pending">Хүлээгдэж буй</option>
-                <option value="refunded">Буцаасан</option>
-              </select>
-              <button id="addDemoTxBtn" class="primary small">+ Гүйлгээ бүртгэх</button>
-            </div>
-          </div>
-
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Гүйлгээ ID</th>
-                  <th>Хэрэглэгч</th>
-                  <th>Багц</th>
-                  <th>Дүн</th>
-                  <th>Огноо</th>
-                  <th>Төлөв</th>
-                  <th>Үйлдэл</th>
-                </tr>
-              </thead>
-              <tbody id="txRows"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-    </div>
-  </div>
+    <section class="panel">
+      <h2>Шинэ кино нэмэх</h2>
+      <form id="movieForm" class="form-grid-movie">
+        <input id="mTitle" type="text" placeholder="Киноны нэр" required />
+        <select id="mGenre">
+          <option value="Drama">Drama</option>
+          <option value="Action">Action</option>
+          <option value="Comedy">Comedy</option>
+          <option value="Thriller">Thriller</option>
+        </select>
+        <input id="mYear" type="number" min="1990" max="2030" value="2026" required />
+        <input id="mDuration" type="text" placeholder="1ц 55м" value="1ц 55м" required />
+        <button type="submit" class="accent">Нэмэх</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Нэр</th>
+              <th>Жанр</th>
+              <th>Он</th>
+              <th>Хугацаа</th>
+              <th>Үйлдэл</th>
+            </tr>
+          </thead>
+          <tbody id="moviesBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 
   <div id="toast" class="toast" hidden></div>
-
   <script>
-    const ADMIN_KEY = "kinosan_admin_auth_v1";
+    const USERS_KEY = "kinosan_users_v1";
     const SESSION_KEY = "kinosan_member_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
-    const TX_KEY = "kinosan_finance_tx_v1";
-
-    const DEFAULT_MOVIES = [
-      { title: "Шөнийн Хурд", author: "Б. Тэмүүлэн", genre: "Action", year: 2025, duration: "2ц 04м", fileName: "night-speed.mp4" },
-      { title: "Намрын Захидал", author: "Э. Саран", genre: "Drama", year: 2024, duration: "2ц 11м", fileName: "autumn-letter.mp4" }
-    ];
-
-    const DEFAULT_TX = [
-      { id: "TX-1001", user: "user1@demo.mn", plan: "3 сар", days: 90, amount: 52900, date: "2026-12-20", status: "paid" },
-      { id: "TX-1002", user: "99112233", plan: "1 сар", days: 30, amount: 19900, date: "2026-12-25", status: "pending" },
-      { id: "TX-1003", user: "user2@demo.mn", plan: "6 сар", days: 180, amount: 96900, date: "2026-12-26", status: "refunded" }
-    ];
-
+    const FINANCE_KEY = "kinosan_finance_v1";
+    const DAY_MS = 24 * 60 * 60 * 1000;
     let toastTimer = null;
-    function toast(msg) {
+
+    const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
+    const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const fmtMnt = n => `${Number(n || 0).toLocaleString("mn-MN")}₮`;
+    const showToast = m => {
       const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.hidden = false;
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+      el.textContent = m; el.hidden = false;
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2500);
+    };
+
+    function currentMonthKey(offsetMonths = 0) {
+      const d = new Date();
+      d.setDate(1);
+      d.setMonth(d.getMonth() + offsetMonths);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
 
-    const getMovies = () => JSON.parse(localStorage.getItem(MOVIES_KEY) || "null") || DEFAULT_MOVIES;
-    const setMovies = list => localStorage.setItem(MOVIES_KEY, JSON.stringify(list));
-    const getTx = () => JSON.parse(localStorage.getItem(TX_KEY) || "null") || DEFAULT_TX;
-    const setTx = list => localStorage.setItem(TX_KEY, JSON.stringify(list));
-    const getSession = () => JSON.parse(localStorage.getItem(SESSION_KEY) || "null") || { contact: null, expiresAt: 0 };
-    const setSession = s => localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-
-    function extendMemberDays(days) {
-      const s = getSession();
-      if (!s.contact) s.contact = "member@demo.mn";
-      s.expiresAt = days === 0 ? 0 : Math.max(Date.now(), s.expiresAt || 0) + days * 86400000;
-      setSession(s);
+    function getSeedFinance() {
+      const m0 = currentMonthKey(0);
+      const m1 = currentMonthKey(-1);
+      const m2 = currentMonthKey(-2);
+      const m3 = currentMonthKey(-3);
+      return [
+        { id: "f1", type: "income", month: m3, note: "Сарын багцын борлуулалт", amount: 420000 },
+        { id: "f2", type: "expense", month: m3, note: "Сервер, CDN төлбөр", amount: 145000 },
+        { id: "f3", type: "income", month: m2, note: "Сарын багцын борлуулалт", amount: 560000 },
+        { id: "f4", type: "expense", month: m2, note: "Маркетинг, лиценз", amount: 190000 },
+        { id: "f5", type: "income", month: m1, note: "Багц + нэг удаагийн үзэлт", amount: 710000 },
+        { id: "f6", type: "expense", month: m1, note: "Сервер ба засвар", amount: 215000 },
+        { id: "f7", type: "income", month: m0, note: "Энэ сарын багцын орлого", amount: 845000 },
+        { id: "f8", type: "expense", month: m0, note: "Үйл ажиллагааны зардал", amount: 240000 }
+      ];
     }
 
-    function renderDashboard() {
-      const movies = getMovies();
-      const tx = getTx();
-      const s = getSession();
-      const active = Date.now() < (s.expiresAt || 0);
-      const paidSum = tx.filter(t => t.status === "paid").reduce((a, b) => a + b.amount, 0);
-      const pendingSum = tx.filter(t => t.status === "pending").reduce((a, b) => a + b.amount, 0);
-
-      document.getElementById("kpiMovies").textContent = movies.length;
-      document.getElementById("kpiActiveSubs").textContent = active ? 1 : 0;
-      document.getElementById("kpiRevenue").textContent = `${paidSum.toLocaleString()}₮`;
-      document.getElementById("kpiPending").textContent = `${pendingSum.toLocaleString()}₮`;
-
-      document.getElementById("memberStatus").textContent = active
-        ? `${s.contact} — ${new Date(s.expiresAt).toLocaleDateString("mn-MN")} хүртэл идэвхтэй`
-        : `${s.contact || "Зочин"} — идэвхгүй`;
+    function getFinance() {
+      const stored = readJSON(FINANCE_KEY, null);
+      if (Array.isArray(stored)) return stored;
+      const seed = getSeedFinance();
+      saveJSON(FINANCE_KEY, seed);
+      return seed;
     }
 
-    function renderMovies() {
-      const list = getMovies();
-      document.getElementById("movieRows").innerHTML = list.map((m, i) => `
+    function renderFinanceAndChart() {
+      const items = getFinance();
+      const totalIncome = items.filter(i => i.type === "income").reduce((s, i) => s + Number(i.amount || 0), 0);
+      const totalExpense = items.filter(i => i.type === "expense").reduce((s, i) => s + Number(i.amount || 0), 0);
+      const net = totalIncome - totalExpense;
+
+      document.getElementById("statIncome").textContent = fmtMnt(totalIncome);
+      document.getElementById("statExpense").textContent = fmtMnt(totalExpense);
+      const netEl = document.getElementById("statNet");
+      netEl.textContent = fmtMnt(net);
+      netEl.className = `stat-val ${net >= 0 ? "pos" : "neg"}`;
+
+      const months = [-5, -4, -3, -2, -1, 0].map(offset => currentMonthKey(offset));
+      const series = months.map(m => {
+        const inc = items.filter(i => i.type === "income" && i.month === m).reduce((s, i) => s + Number(i.amount || 0), 0);
+        const exp = items.filter(i => i.type === "expense" && i.month === m).reduce((s, i) => s + Number(i.amount || 0), 0);
+        return { month: m, inc, exp, net: inc - exp };
+      });
+
+      const maxVal = Math.max(100000, ...series.flatMap(s => [s.inc, s.exp, Math.abs(s.net)]));
+      const svg = document.getElementById("financeChart");
+      const width = 780, height = 240, padLeft = 64, padRight = 24, padTop = 20, padBottom = 38;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+      const stepX = plotW / series.length;
+
+      const gridLines = [0, 0.25, 0.5, 0.75, 1].map(r => {
+        const y = padTop + plotH * (1 - r);
+        const label = `${Math.round((maxVal * r) / 1000)}k`;
+        return `
+          <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" />
+          <text x="${padLeft - 10}" y="${y + 4}" text-anchor="end" fill="#8f99ab" font-size="11">${label}</text>
+        `;
+      }).join("");
+
+      const bars = series.map((s, idx) => {
+        const groupX = padLeft + idx * stepX;
+        const barW = Math.min(26, stepX * 0.28);
+        const incH = (s.inc / maxVal) * plotH;
+        const expH = (s.exp / maxVal) * plotH;
+        const incY = padTop + plotH - incH;
+        const expY = padTop + plotH - expH;
+        const cx = groupX + stepX / 2;
+        return `
+          <rect x="${cx - barW - 3}" y="${incY}" width="${barW}" height="${incH}" rx="5" fill="#22c55e" opacity="0.9" />
+          <rect x="${cx + 3}" y="${expY}" width="${barW}" height="${expH}" rx="5" fill="#f87171" opacity="0.9" />
+          <text x="${cx}" y="${height - 14}" text-anchor="middle" fill="#9aa4b5" font-size="11">${s.month}</text>
+        `;
+      }).join("");
+
+      const points = series.map((s, idx) => {
+        const cx = padLeft + idx * stepX + stepX / 2;
+        const clampedNet = Math.max(0, s.net);
+        const cy = padTop + plotH - (clampedNet / maxVal) * plotH;
+        return `${cx},${cy}`;
+      }).join(" ");
+
+      const dots = series.map((s, idx) => {
+        const cx = padLeft + idx * stepX + stepX / 2;
+        const clampedNet = Math.max(0, s.net);
+        const cy = padTop + plotH - (clampedNet / maxVal) * plotH;
+        return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="#f59e0b" stroke="#090b10" stroke-width="1.5" />`;
+      }).join("");
+
+      svg.innerHTML = `
+        ${gridLines}
+        ${bars}
+        <polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${points}" />
+        ${dots}
+      `;
+
+      const body = document.getElementById("financeBody");
+      if (!items.length) {
+        body.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Санхүүгийн бичлэг байхгүй байна.</td></tr>`;
+        return;
+      }
+      body.innerHTML = items.map((item, idx) => `
         <tr>
-          <td><strong>${m.title}</strong></td>
-          <td>${m.author || "—"}</td>
-          <td>${m.genre}</td>
-          <td>${m.year}</td>
-          <td>${m.duration || "—"}</td>
-          <td style="color:var(--muted);font-size:0.83rem;">${m.fileName || m.videoUrl || "—"}</td>
-          <td><button class="danger small" data-del-movie="${i}">Устгах</button></td>
+          <td><span class="badge ${item.type}">${item.type === "income" ? "Орлого" : "Зарлага"}</span></td>
+          <td>${item.month}</td>
+          <td>${item.note}</td>
+          <td><strong>${item.type === "income" ? "+" : "-"}${fmtMnt(item.amount)}</strong></td>
+          <td><button type="button" class="danger" data-del-fin="${idx}">Устгах</button></td>
         </tr>
       `).join("");
     }
 
-    function renderFinance() {
-      const filter = document.getElementById("txFilter").value;
-      const list = getTx().filter(t => filter === "all" || t.status === filter);
-      const label = { paid: "Баталгаажсан", pending: "Хүлээгдэж буй", refunded: "Буцаасан" };
+    function renderUsers() {
+      const users = readJSON(USERS_KEY, []);
+      const now = Date.now();
+      const activeCount = users.filter(u => (u.expiresAt || 0) > now).length;
+      document.getElementById("statUsers").textContent = users.length;
+      document.getElementById("statActive").textContent = activeCount;
 
-      document.getElementById("txRows").innerHTML = list.map(t => `
-        <tr>
-          <td>${t.id}</td>
-          <td>${t.user}</td>
-          <td>${t.plan}</td>
-          <td>${t.amount.toLocaleString()}₮</td>
-          <td>${t.date}</td>
-          <td><span class="pill ${t.status}">${label[t.status]}</span></td>
-          <td style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${t.status !== "paid" ? `<button class="primary small" data-tx-action="paid" data-tx-id="${t.id}">Батлах</button>` : ""}
-            ${t.status !== "refunded" ? `<button class="danger small" data-tx-action="refunded" data-tx-id="${t.id}">Буцаах</button>` : ""}
-          </td>
-        </tr>
-      `).join("") || `<tr><td colspan="7" style="color:var(--muted);">Гүйлгээ олдсонгүй.</td></tr>`;
-    }
-
-    function renderAll() {
-      renderDashboard();
-      renderMovies();
-      renderFinance();
-    }
-
-    function syncAuth() {
-      const auth = JSON.parse(localStorage.getItem(ADMIN_KEY) || "null");
-      document.getElementById("gate").hidden = !!auth;
-      document.getElementById("panel").hidden = !auth;
-      if (auth) {
-        document.getElementById("adminWho").textContent = `Нэвтэрсэн: ${auth.email}`;
-        renderAll();
-      }
-    }
-
-    document.getElementById("gate").addEventListener("submit", e => {
-      e.preventDefault();
-      const email = document.getElementById("adminEmail").value.trim();
-      const pin = document.getElementById("adminPin").value.trim();
-      if (pin !== "2026") {
-        document.getElementById("gateMsg").textContent = "Нууц код буруу байна (demo: 2026).";
+      const body = document.getElementById("usersBody");
+      if (!users.length) {
+        body.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Бүртгэлтэй хэрэглэгч байхгүй байна.</td></tr>`;
         return;
       }
-      document.getElementById("gateMsg").textContent = "";
-      localStorage.setItem(ADMIN_KEY, JSON.stringify({ email, role: "admin" }));
-      syncAuth();
-    });
+      body.innerHTML = users.map((u, idx) => {
+        const active = (u.expiresAt || 0) > now;
+        const statusText = active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй";
+        return `
+          <tr>
+            <td><strong>${u.name || "—"}</strong></td>
+            <td>${u.contact || "—"}</td>
+            <td>${u.pin || "Хоосон"}</td>
+            <td><span class="badge ${active ? "active" : ""}">${statusText}</span></td>
+            <td class="actions">
+              <button type="button" class="ok" data-extend="${idx}">+30 хоног</button>
+              <button type="button" data-revoke="${idx}">Цуцлах</button>
+              <button type="button" class="danger" data-del-user="${idx}">Устгах</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
 
-    document.getElementById("adminLogoutBtn").addEventListener("click", () => {
-      localStorage.removeItem(ADMIN_KEY);
-      syncAuth();
-    });
+    function renderMovies() {
+      const movies = readJSON(MOVIES_KEY, []);
+      document.getElementById("statMovies").textContent = movies.length;
+      const body = document.getElementById("moviesBody");
+      if (!movies.length) {
+        body.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Нэмсэн кино байхгүй байна. Дээд маягтаар кино нэмнэ үү.</td></tr>`;
+        return;
+      }
+      body.innerHTML = movies.map((m, idx) => `
+        <tr>
+          <td><strong>${m.title}</strong></td>
+          <td>${m.genre}</td>
+          <td>${m.year}</td>
+          <td>${m.duration}</td>
+          <td><button type="button" class="danger" data-del-movie="${idx}">Устгах</button></td>
+        </tr>
+      `).join("");
+    }
 
-    document.querySelectorAll(".tabs [data-tab]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tabs [data-tab]").forEach(b => b.classList.remove("active-tab"));
-        btn.classList.add("active-tab");
-        const tab = btn.dataset.tab;
-        document.getElementById("tab-dashboard").hidden = tab !== "dashboard";
-        document.getElementById("tab-movies").hidden = tab !== "movies";
-        document.getElementById("tab-finance").hidden = tab !== "finance";
+    function syncSessionForUser(user) {
+      const session = readJSON(SESSION_KEY, null);
+      if (session && session.contact === user.contact) {
+        session.expiresAt = user.expiresAt || 0;
+        session.name = user.name;
+        saveJSON(SESSION_KEY, session);
+      }
+    }
+
+    document.getElementById("financeForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const items = getFinance();
+      items.unshift({
+        id: `f_${Date.now()}`,
+        type: document.getElementById("fType").value,
+        month: document.getElementById("fMonth").value || currentMonthKey(0),
+        note: document.getElementById("fNote").value.trim(),
+        amount: Number(document.getElementById("fAmount").value) || 0
       });
+      saveJSON(FINANCE_KEY, items);
+      document.getElementById("fNote").value = "";
+      document.getElementById("fAmount").value = "";
+      renderFinanceAndChart();
+      showToast("Санхүүгийн бичлэг нэмэгдлээ.");
     });
 
-    document.getElementById("mVideoFile").addEventListener("change", e => {
-      const f = e.target.files?.[0];
-      document.getElementById("videoFileInfo").textContent = f
-        ? `Сонгосон: ${f.name} (${(f.size / (1024 * 1024)).toFixed(1)} MB)`
-        : "Файл сонгогдоогүй байна.";
+    document.getElementById("financeBody").addEventListener("click", e => {
+      if (e.target.dataset.delFin === undefined) return;
+      const items = getFinance();
+      items.splice(Number(e.target.dataset.delFin), 1);
+      saveJSON(FINANCE_KEY, items);
+      renderFinanceAndChart();
+      showToast("Бичлэг устгагдлаа.");
     });
 
-    document.getElementById("mPosterFile").addEventListener("change", e => {
-      const f = e.target.files?.[0];
-      document.getElementById("posterFileInfo").textContent = f
-        ? `Постер: ${f.name} (${(f.size / 1024).toFixed(0)} KB)`
-        : "Постер сонгогдоогүй байна.";
+    document.getElementById("usersBody").addEventListener("click", e => {
+      const users = readJSON(USERS_KEY, []);
+      if (e.target.dataset.extend !== undefined) {
+        const u = users[Number(e.target.dataset.extend)];
+        if (!u) return;
+        const base = Math.max(Date.now(), u.expiresAt || 0);
+        u.expiresAt = base + 30 * DAY_MS;
+        saveJSON(USERS_KEY, users);
+        syncSessionForUser(u);
+        renderUsers();
+        showToast(`${u.name || u.contact} хэрэглэгчийн эрхийг +30 хоног сунгалаа.`);
+      } else if (e.target.dataset.revoke !== undefined) {
+        const u = users[Number(e.target.dataset.revoke)];
+        if (!u) return;
+        u.expiresAt = 0;
+        saveJSON(USERS_KEY, users);
+        syncSessionForUser(u);
+        renderUsers();
+        showToast("Эрхийг цуцаллаа.");
+      } else if (e.target.dataset.delUser !== undefined) {
+        const idx = Number(e.target.dataset.delUser);
+        const u = users[idx];
+        if (!u || !confirm(`${u.contact} хэрэглэгчийг устгах уу?`)) return;
+        users.splice(idx, 1);
+        saveJSON(USERS_KEY, users);
+        renderUsers();
+        showToast("Хэрэглэгчийг устгалаа.");
+      }
     });
 
     document.getElementById("movieForm").addEventListener("submit", e => {
       e.preventDefault();
-      const videoFile = document.getElementById("mVideoFile").files?.[0];
-      const posterFile = document.getElementById("mPosterFile").files?.[0];
-      const list = getMovies();
-      list.unshift({
+      const movies = readJSON(MOVIES_KEY, []);
+      movies.unshift({
         title: document.getElementById("mTitle").value.trim(),
-        author: document.getElementById("mAuthor").value.trim(),
         genre: document.getElementById("mGenre").value,
-        year: Number(document.getElementById("mYear").value),
-        duration: document.getElementById("mDuration").value.trim(),
-        videoUrl: document.getElementById("mVideoUrl").value.trim(),
-        fileName: videoFile ? videoFile.name : "",
-        posterName: posterFile ? posterFile.name : ""
+        year: Number(document.getElementById("mYear").value) || 2026,
+        duration: document.getElementById("mDuration").value.trim() || "1ц 55м"
       });
-      setMovies(list);
+      saveJSON(MOVIES_KEY, movies);
       e.target.reset();
-      document.getElementById("mYear").value = 2026;
-      document.getElementById("mDuration").value = "2ц 04м";
-      document.getElementById("videoFileInfo").textContent = "Файл сонгогдоогүй байна.";
-      document.getElementById("posterFileInfo").textContent = "Постер сонгогдоогүй байна.";
-      renderAll();
-      toast("Кино бүртгэгдлээ.");
+      document.getElementById("mYear").value = "2026";
+      document.getElementById("mDuration").value = "1ц 55м";
+      renderMovies();
+      showToast("Кино нэмэгдлээ.");
     });
 
-    document.getElementById("movieRows").addEventListener("click", e => {
-      const idx = e.target.dataset.delMovie;
-      if (idx === undefined) return;
-      const list = getMovies();
-      list.splice(Number(idx), 1);
-      setMovies(list);
-      renderAll();
-      toast("Кино устгагдлаа.");
+    document.getElementById("moviesBody").addEventListener("click", e => {
+      if (e.target.dataset.delMovie === undefined) return;
+      const movies = readJSON(MOVIES_KEY, []);
+      movies.splice(Number(e.target.dataset.delMovie), 1);
+      saveJSON(MOVIES_KEY, movies);
+      renderMovies();
+      showToast("Кино устгалаа.");
     });
 
-    document.getElementById("tab-dashboard").addEventListener("click", e => {
-      const days = e.target.dataset.extend;
-      if (days === undefined) return;
-      extendMemberDays(Number(days));
-      renderDashboard();
-      toast("Хэрэглэгчийн эрх шинэчлэгдлээ.");
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      renderFinanceAndChart();
+      renderUsers();
+      renderMovies();
+      showToast("Шинэчлэгдлээ.");
     });
 
-    document.getElementById("txFilter").addEventListener("change", renderFinance);
-
-    document.getElementById("addDemoTxBtn").addEventListener("click", () => {
-      const tx = getTx();
-      const num = 1000 + tx.length + 1;
-      tx.unshift({
-        id: `TX-${num}`,
-        user: `member${num}@demo.mn`,
-        plan: "1 сар",
-        days: 30,
-        amount: 19900,
-        date: new Date().toISOString().slice(0, 10),
-        status: "pending"
-      });
-      setTx(tx);
-      renderAll();
-      toast("Шинэ төлбөрийн хүсэлт нэмэгдлээ.");
-    });
-
-    document.getElementById("txRows").addEventListener("click", e => {
-      const id = e.target.dataset.txId;
-      const action = e.target.dataset.txAction;
-      if (!id || !action) return;
-      const tx = getTx();
-      const item = tx.find(t => t.id === id);
-      if (!item) return;
-      item.status = action;
-      if (action === "paid") {
-        extendMemberDays(item.days || 30);
-      }
-      setTx(tx);
-      renderAll();
-      toast(`Гүйлгээ ${id} шинэчлэгдлээ.`);
-    });
-
-    syncAuth();
+    document.getElementById("fMonth").value = currentMonthKey(0);
+    renderFinanceAndChart();
+    renderUsers();
+    renderMovies();
   </script>
 </body>
 </html>
