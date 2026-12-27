@@ -457,7 +457,7 @@
         return;
       }
 
-      const user = { name, contact, pin: pinDigits, verified: true, expiresAt: 0 };
+      const user = { name, contact, pin: String(pinDigits), verified: true, expiresAt: 0 };
       users.push(user);
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
       localStorage.setItem(SESSION_KEY, JSON.stringify({ contact, name, expiresAt: 0 }));
@@ -470,7 +470,12 @@
       const contact = normalizePhone(`+976${phoneDigits}`);
       const user = readJSON(USERS_KEY, []).find(u => normalizePhone(u.contact) === contact);
       if (!user) { err.textContent = "Хэрэглэгч олдсонгүй."; return; }
-      if (user.pin && user.pin !== loginPinDigits) { err.textContent = "PIN код буруу байна."; return; }
+      if (!user.pin || String(user.pin) !== String(loginPinDigits)) {
+        err.textContent = !user.pin
+          ? "Энэ бүртгэлд PIN код тохируулаагүй байна. Админаар PIN шинэчлэнэ үү."
+          : "PIN код буруу байна.";
+        return;
+      }
       localStorage.setItem(SESSION_KEY, JSON.stringify({ contact: normalizePhone(user.contact), name: user.name, expiresAt: user.expiresAt || 0 }));
       showToast(`Тавтай морил, ${user.name || contact}!`);
       setTimeout(() => { window.location.href = "index.html"; }, 450);
