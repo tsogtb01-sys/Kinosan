@@ -28,75 +28,198 @@
       overflow-x: hidden;
     }
     .visual-side {
-      position: relative; min-height: 100vh;
-      background: radial-gradient(circle at 60% 28%, rgba(229, 9, 20, 0.24), transparent 45%), linear-gradient(160deg, #1b1824 0%, #0d1018 55%, #07090e 100%);
-      display: flex; flex-direction: column; justify-content: space-between;
-      padding: 28px; border-right: 1px solid var(--border); overflow: hidden;
+      position: relative;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 60% 28%, rgba(229, 9, 20, 0.24), transparent 45%),
+        linear-gradient(160deg, #1b1824 0%, #0d1018 55%, #07090e 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
     }
-    .top-bar { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .top-bar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
     .brand {
-      display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text);
-      font-weight: 800; background: rgba(14, 17, 25, 0.72); border: 1px solid var(--border);
-      padding: 7px 14px 7px 8px; border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      background: rgba(14, 17, 25, 0.72);
+      border: 1px solid var(--border);
+      padding: 7px 14px 7px 8px;
+      border-radius: 999px;
     }
-    .brand-badge { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 0.82rem; }
+    .brand-badge {
+      display: inline-grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.82rem;
+    }
     .back-link {
-      text-decoration: none; color: var(--text); font-size: 0.88rem; font-weight: 600;
-      background: rgba(14, 17, 25, 0.72); border: 1px solid var(--border); padding: 8px 16px; border-radius: 999px;
+      text-decoration: none;
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: rgba(14, 17, 25, 0.72);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 999px;
     }
     .visual-caption { position: relative; z-index: 2; max-width: 440px; }
-    .visual-caption span { font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase; color: #fca5a5; }
+    .visual-caption span {
+      font-size: 0.74rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #fca5a5;
+    }
     .visual-caption h2 { font-size: clamp(1.6rem, 2.8vw, 2.35rem); line-height: 1.15; margin: 8px 0; }
     .visual-caption p { color: #cbd3e1; font-size: 0.95rem; }
 
-    .auth-side { background: var(--panel); display: flex; align-items: center; justify-content: center; padding: 36px clamp(20px, 4vw, 56px); }
+    .auth-side {
+      background: var(--panel);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px clamp(20px, 4vw, 56px);
+    }
     .auth-box { width: min(440px, 100%); display: grid; gap: 12px; }
-    .kicker { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .kicker {
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
     h1 { font-size: clamp(1.9rem, 3vw, 2.4rem); line-height: 1.12; }
     .subtitle { color: var(--muted); font-size: 0.9rem; }
-    .field-label { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+    .field-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 2px;
+    }
     .name-input {
-      width: 100%; height: 52px; border-radius: 14px; border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03); color: var(--text); font: inherit; font-size: 1rem; padding: 0 16px; outline: none;
+      width: 100%;
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      font: inherit;
+      font-size: 1rem;
+      padding: 0 16px;
+      outline: none;
     }
     .name-input:focus { border-color: rgba(255, 255, 255, 0.35); }
     .phone-box {
-      display: flex; align-items: center; gap: 12px; background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border); border-radius: 14px; padding: 15px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 18px;
     }
-    .prefix { color: var(--muted); font-weight: 700; padding-right: 12px; border-right: 1px solid var(--border); }
+    .prefix {
+      color: var(--muted);
+      font-weight: 700;
+      padding-right: 12px;
+      border-right: 1px solid var(--border);
+    }
     .phone-display { flex: 1; font-size: 1.35rem; font-weight: 700; letter-spacing: 0.08em; }
     .phone-display.placeholder { color: rgba(143, 153, 171, 0.45); font-weight: 500; }
 
     .pin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
     .pin-box {
-      height: 56px; border-radius: 14px; border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.02); display: grid; place-items: center;
-      font-size: 1.4rem; font-weight: 800; cursor: pointer; user-select: none;
+      height: 56px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      display: grid;
+      place-items: center;
+      font-size: 1.4rem;
+      font-weight: 800;
+      cursor: pointer;
+      user-select: none;
     }
     .pin-box.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(229, 9, 20, 0.35); }
     .pin-box.filled { border-color: rgba(255, 255, 255, 0.35); }
 
     .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 2px; }
     .key-btn {
-      height: 54px; border-radius: 12px; background: var(--card); border: 1px solid var(--border);
-      color: var(--text); font-size: 1.15rem; font-weight: 700; cursor: pointer;
-      display: grid; place-items: center; user-select: none;
+      height: 54px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 1.15rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      user-select: none;
     }
     .key-btn:hover { background: #222837; }
     .key-btn.empty { background: transparent; border-color: transparent; pointer-events: none; }
     .key-btn.backspace { background: transparent; border-color: transparent; color: var(--muted); }
 
     .submit-btn {
-      width: 100%; height: 50px; border-radius: 12px; border: none;
-      background: #9ca3af; color: #090b10; font-size: 0.98rem; font-weight: 800; cursor: pointer;
+      width: 100%;
+      height: 50px;
+      border-radius: 12px;
+      border: none;
+      background: #9ca3af;
+      color: #090b10;
+      font-size: 0.98rem;
+      font-weight: 800;
+      cursor: pointer;
     }
     .submit-btn.ready { background: #fff; }
     .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; }
-    .link-btn { background: none; border: none; color: #fca5a5; font: inherit; font-size: 0.88rem; text-decoration: underline; cursor: pointer; justify-self: center; }
+    .link-btn {
+      background: none;
+      border: none;
+      color: #fca5a5;
+      font: inherit;
+      font-size: 0.88rem;
+      text-decoration: underline;
+      cursor: pointer;
+      justify-self: center;
+    }
     .error-text { color: var(--danger); font-size: 0.85rem; min-height: 1.2em; }
-    .toast { position: fixed; bottom: 22px; right: 22px; z-index: 70; background: var(--card); border: 1px solid rgba(229, 9, 20, 0.55); padding: 12px 16px; border-radius: 12px; font-size: 0.9rem; }
-    @media (max-width: 920px) { body { grid-template-columns: 1fr; } .visual-side { min-height: 200px; border-right: none; border-bottom: 1px solid var(--border); } }
+    .info-text { color: #fbbf24; font-size: 0.85rem; min-height: 1.2em; }
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 70;
+      background: var(--card);
+      border: 1px solid rgba(229, 9, 20, 0.55);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+    }
+    @media (max-width: 920px) {
+      body { grid-template-columns: 1fr; }
+      .visual-side { min-height: 200px; border-right: none; border-bottom: 1px solid var(--border); }
+    }
   </style>
 </head>
 <body>
@@ -146,6 +269,7 @@
         <div class="kicker">Нэвтрэх</div>
         <h1>PIN код оруулах</h1>
         <p id="loginSubtitle" class="subtitle">4 оронтой PIN кодоо оруулна уу.</p>
+        <div id="loginInfo" class="info-text"></div>
         <div class="pin-grid" id="loginPinBoxes"></div>
         <div class="keypad" id="loginKeypad"></div>
         <div id="loginError" class="error-text"></div>
@@ -161,20 +285,47 @@
     const USERS_KEY = "kinosan_users_v1";
     let step = "phone", phoneDigits = "", pinDigits = "", pinConfirmDigits = "", activeRegField = "pin", loginPinDigits = "", toastTimer = null;
 
-    const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
+    const readJSON = (k, f) => {
+      try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; }
+    };
+    const normalizePhone = raw => {
+      const digits = String(raw || "").replace(/\D/g, "");
+      if (digits.startsWith("976") && digits.length === 11) return `+${digits}`;
+      if (digits.length === 8) return `+976${digits}`;
+      return String(raw || "").trim();
+    };
     const fmtPhone = d => `+976 ${d.slice(0, 4)} ${d.slice(4)}`;
-    function showToast(m) { const el = document.getElementById("toast"); el.textContent = m; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2500); }
+    function showToast(m) {
+      const el = document.getElementById("toast");
+      el.textContent = m;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 2500);
+    }
 
     function buildKeypad(id, onDigit, onBack) {
       const keys = ["1","2","3","4","5","6","7","8","9","","0","back"];
       const el = document.getElementById(id);
-      el.innerHTML = keys.map(k => k === "" ? `<span class="key-btn empty"></span>` : k === "back" ? `<button type="button" class="key-btn backspace" data-k="back">⌫</button>` : `<button type="button" class="key-btn" data-k="${k}">${k}</button>`).join("");
-      el.addEventListener("click", e => { const b = e.target.closest(".key-btn"); if (!b) return; if (b.dataset.k === "back") onBack(); else if (b.dataset.k) onDigit(b.dataset.k); });
+      el.innerHTML = keys.map(k =>
+        k === ""
+          ? `<span class="key-btn empty"></span>`
+          : k === "back"
+            ? `<button type="button" class="key-btn backspace" data-k="back">⌫</button>`
+            : `<button type="button" class="key-btn" data-k="${k}">${k}</button>`
+      ).join("");
+      el.addEventListener("click", e => {
+        const b = e.target.closest(".key-btn");
+        if (!b) return;
+        if (b.dataset.k === "back") onBack();
+        else if (b.dataset.k) onDigit(b.dataset.k);
+      });
     }
 
     function renderPin(id, val, isActive) {
       const activeIdx = isActive ? Math.min(val.length, 3) : -1;
-      document.getElementById(id).innerHTML = Array.from({ length: 4 }, (_, i) => `<div class="pin-box ${i < val.length ? "filled" : ""} ${i === activeIdx ? "active" : ""}">${i < val.length ? "•" : ""}</div>`).join("");
+      document.getElementById(id).innerHTML = Array.from({ length: 4 }, (_, i) =>
+        `<div class="pin-box ${i < val.length ? "filled" : ""} ${i === activeIdx ? "active" : ""}">${i < val.length ? "•" : ""}</div>`
+      ).join("");
     }
 
     function renderPhone() {
@@ -183,7 +334,8 @@
       el.classList.toggle("placeholder", !phoneDigits);
       const ready = phoneDigits.length === 8;
       const btn = document.getElementById("phoneContinueBtn");
-      btn.disabled = !ready; btn.classList.toggle("ready", ready);
+      btn.disabled = !ready;
+      btn.classList.toggle("ready", ready);
     }
 
     function renderReg() {
@@ -191,38 +343,62 @@
       renderPin("pinConfirmBoxes", pinConfirmDigits, activeRegField === "confirm");
       const ready = document.getElementById("fullNameInput").value.trim().length >= 2 && pinDigits.length === 4 && pinConfirmDigits.length === 4;
       const btn = document.getElementById("registerSubmitBtn");
-      btn.disabled = !ready; btn.classList.toggle("ready", ready);
+      btn.disabled = !ready;
+      btn.classList.toggle("ready", ready);
     }
 
     function renderLogin() {
       renderPin("loginPinBoxes", loginPinDigits, true);
       const ready = loginPinDigits.length === 4;
       const btn = document.getElementById("loginSubmitBtn");
-      btn.disabled = !ready; btn.classList.toggle("ready", ready);
+      btn.disabled = !ready;
+      btn.classList.toggle("ready", ready);
     }
 
     function showStep(s) {
       step = s;
-      ["phoneStep", "registerStep", "loginPinStep"].forEach(id => { document.getElementById(id).hidden = id !== `${s}Step`; });
+      ["phoneStep", "registerStep", "loginPinStep"].forEach(id => {
+        document.getElementById(id).hidden = id !== `${s}Step`;
+      });
     }
 
     function pushDigit(d) {
-      if (step === "phone" && phoneDigits.length < 8) { phoneDigits += d; renderPhone(); }
-      else if (step === "register" && document.activeElement !== document.getElementById("fullNameInput")) {
+      if (step === "phone" && phoneDigits.length < 8) {
+        phoneDigits += d;
+        document.getElementById("phoneError").textContent = "";
+        renderPhone();
+      } else if (step === "register" && document.activeElement !== document.getElementById("fullNameInput")) {
         document.getElementById("regError").textContent = "";
-        if (activeRegField === "pin") { if (pinDigits.length < 4) pinDigits += d; if (pinDigits.length === 4 && pinConfirmDigits.length < 4) activeRegField = "confirm"; }
-        else if (pinConfirmDigits.length < 4) pinConfirmDigits += d;
+        if (activeRegField === "pin") {
+          if (pinDigits.length < 4) pinDigits += d;
+          if (pinDigits.length === 4 && pinConfirmDigits.length < 4) activeRegField = "confirm";
+        } else if (pinConfirmDigits.length < 4) {
+          pinConfirmDigits += d;
+        }
         renderReg();
-      } else if (step === "loginPin" && loginPinDigits.length < 4) { loginPinDigits += d; renderLogin(); }
+      } else if (step === "loginPin" && loginPinDigits.length < 4) {
+        loginPinDigits += d;
+        document.getElementById("loginError").textContent = "";
+        renderLogin();
+      }
     }
 
     function popDigit() {
-      if (step === "phone") { phoneDigits = phoneDigits.slice(0, -1); renderPhone(); }
-      else if (step === "register" && document.activeElement !== document.getElementById("fullNameInput")) {
-        if (activeRegField === "confirm") { if (pinConfirmDigits.length) pinConfirmDigits = pinConfirmDigits.slice(0, -1); else { activeRegField = "pin"; pinDigits = pinDigits.slice(0, -1); } }
-        else pinDigits = pinDigits.slice(0, -1);
+      if (step === "phone") {
+        phoneDigits = phoneDigits.slice(0, -1);
+        renderPhone();
+      } else if (step === "register" && document.activeElement !== document.getElementById("fullNameInput")) {
+        if (activeRegField === "confirm") {
+          if (pinConfirmDigits.length) pinConfirmDigits = pinConfirmDigits.slice(0, -1);
+          else { activeRegField = "pin"; pinDigits = pinDigits.slice(0, -1); }
+        } else {
+          pinDigits = pinDigits.slice(0, -1);
+        }
         renderReg();
-      } else if (step === "loginPin") { loginPinDigits = loginPinDigits.slice(0, -1); renderLogin(); }
+      } else if (step === "loginPin") {
+        loginPinDigits = loginPinDigits.slice(0, -1);
+        renderLogin();
+      }
     }
 
     buildKeypad("phoneKeypad", pushDigit, popDigit);
@@ -231,7 +407,10 @@
 
     document.addEventListener("keydown", e => {
       if (/^[0-9]$/.test(e.key)) pushDigit(e.key);
-      else if (e.key === "Backspace" && document.activeElement !== document.getElementById("fullNameInput")) { e.preventDefault(); popDigit(); }
+      else if (e.key === "Backspace" && document.activeElement !== document.getElementById("fullNameInput")) {
+        e.preventDefault();
+        popDigit();
+      }
     });
 
     document.getElementById("pinBoxes").addEventListener("click", () => { activeRegField = "pin"; renderReg(); });
@@ -239,18 +418,30 @@
     document.getElementById("fullNameInput").addEventListener("input", renderReg);
 
     document.getElementById("phoneContinueBtn").addEventListener("click", () => {
-      const contact = `+976${phoneDigits}`;
-      const existing = readJSON(USERS_KEY, []).find(u => u.contact === contact);
+      const contact = normalizePhone(`+976${phoneDigits}`);
+      const users = readJSON(USERS_KEY, []);
+      const existing = users.find(u => normalizePhone(u.contact) === contact);
+
+      document.getElementById("phoneError").textContent = "";
       if (existing) {
-        loginPinDigits = ""; document.getElementById("loginError").textContent = "";
+        loginPinDigits = "";
+        document.getElementById("loginError").textContent = "";
+        document.getElementById("loginInfo").textContent = "Энэ дугаар аль хэдийн бүртгэлтэй байна. Шинээр нээх боломжгүй тул PIN кодоор нэвтэрнэ үү.";
         document.getElementById("loginSubtitle").textContent = `${fmtPhone(phoneDigits)} дугаарын 4 оронтой PIN кодыг оруулна уу.`;
-        showStep("loginPin"); renderLogin();
-      } else {
-        pinDigits = ""; pinConfirmDigits = ""; activeRegField = "pin";
-        document.getElementById("fullNameInput").value = ""; document.getElementById("regError").textContent = "";
-        document.getElementById("regSubtitle").textContent = `${fmtPhone(phoneDigits)} дугаар бүртгэлгүй байна. Нэрээ бичээд 4 оронтой PIN үүсгэнэ үү.`;
-        showStep("register"); renderReg(); document.getElementById("fullNameInput").focus();
+        showStep("loginPin");
+        renderLogin();
+        return;
       }
+
+      pinDigits = "";
+      pinConfirmDigits = "";
+      activeRegField = "pin";
+      document.getElementById("fullNameInput").value = "";
+      document.getElementById("regError").textContent = "";
+      document.getElementById("regSubtitle").textContent = `${fmtPhone(phoneDigits)} дугаар бүртгэлгүй байна. Нэрээ бичээд 4 оронтой PIN үүсгэнэ үү.`;
+      showStep("register");
+      renderReg();
+      document.getElementById("fullNameInput").focus();
     });
 
     document.getElementById("registerSubmitBtn").addEventListener("click", () => {
@@ -258,8 +449,14 @@
       const name = document.getElementById("fullNameInput").value.trim();
       if (name.length < 2) { err.textContent = "Бүтэн нэрээ оруулна уу."; return; }
       if (pinDigits !== pinConfirmDigits) { err.textContent = "PIN код хоорондоо таарахгүй байна."; return; }
-      const contact = `+976${phoneDigits}`;
+
+      const contact = normalizePhone(`+976${phoneDigits}`);
       const users = readJSON(USERS_KEY, []);
+      if (users.some(u => normalizePhone(u.contact) === contact)) {
+        err.textContent = "Энэ дугаараар аль хэдийн хаяг нээгдсэн байна. Дахин бүртгэх боломжгүй.";
+        return;
+      }
+
       const user = { name, contact, pin: pinDigits, verified: true, expiresAt: 0 };
       users.push(user);
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
@@ -270,11 +467,11 @@
 
     document.getElementById("loginSubmitBtn").addEventListener("click", () => {
       const err = document.getElementById("loginError");
-      const contact = `+976${phoneDigits}`;
-      const user = readJSON(USERS_KEY, []).find(u => u.contact === contact);
+      const contact = normalizePhone(`+976${phoneDigits}`);
+      const user = readJSON(USERS_KEY, []).find(u => normalizePhone(u.contact) === contact);
       if (!user) { err.textContent = "Хэрэглэгч олдсонгүй."; return; }
       if (user.pin && user.pin !== loginPinDigits) { err.textContent = "PIN код буруу байна."; return; }
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ contact: user.contact, name: user.name, expiresAt: user.expiresAt || 0 }));
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ contact: normalizePhone(user.contact), name: user.name, expiresAt: user.expiresAt || 0 }));
       showToast(`Тавтай морил, ${user.name || contact}!`);
       setTimeout(() => { window.location.href = "index.html"; }, 450);
     });
