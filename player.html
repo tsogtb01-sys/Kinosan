@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Кино Сан — Тоглуулагч</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='30'%3EKS%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #07090d;
+      --surface: #0f1218;
+      --card: #151923;
+      --text: #f5f7fb;
+      --muted: #8f99ab;
+      --accent: #e50914;
+      --border: rgba(255, 255, 255, 0.11);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 24px;
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text); text-decoration: none; }
+    .brand-badge { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; font-size: 0.84rem; }
+    .nav-links { display: flex; gap: 10px; flex-wrap: wrap; }
+    .nav-links a {
+      color: var(--text); text-decoration: none; font-size: 0.86rem; font-weight: 600;
+      padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card);
+    }
+    main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 70px; display: grid; gap: 20px; }
+    .stage {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 18px; display: grid; gap: 14px;
+    }
+    video { width: 100%; max-height: 72vh; border-radius: 14px; background: #000; }
+    .info-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .info-head h1 { font-size: 1.45rem; }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    .status { font-size: 0.85rem; color: #fca5a5; }
+    .playlist {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px; display: grid; gap: 12px;
+    }
+    .list-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+    .item-btn {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; text-align: left; color: var(--text); cursor: pointer; display: grid; gap: 4px;
+    }
+    .item-btn.active { border-color: var(--accent); background: rgba(229, 9, 20, 0.14); }
+    .item-title { font-weight: 700; font-size: 0.92rem; }
+    .item-sub { font-size: 0.78rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html"><span class="brand-badge">KS</span><span>КИНО САН</span></a>
+    <nav class="nav-links">
+      <a href="index.html">Нүүр</a>
+      <a href="catalog.html">Каталог</a>
+      <a href="purchased.html">Минийх</a>
+      <a href="admin.html">Админ</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="stage">
+      <video id="mainPlayer" controls playsinline preload="metadata"></video>
+      <div class="info-head">
+        <div>
+          <h1 id="movieTitle">Кино сонгоно уу</h1>
+          <p id="movieMeta" class="meta">Гадаад сангийн холбоосоор тоглуулна.</p>
+        </div>
+        <span id="playerStatus" class="status"></span>
+      </div>
+    </section>
+
+    <section class="playlist">
+      <h2>Бүртгэлтэй кинонууд</h2>
+      <div id="playlistGrid" class="list-grid"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+  <script>
+    const MOVIES_KEY = "kinosan_shared_movies_v1";
+    const video = document.getElementById("mainPlayer");
+    const titleEl = document.getElementById("movieTitle");
+    const metaEl = document.getElementById("movieMeta");
+    const statusEl = document.getElementById("playerStatus");
+    const gridEl = document.getElementById("playlistGrid");
+    let hlsInstance = null;
+
+    function readMovies() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(MOVIES_KEY) || "[]");
+        return Array.isArray(raw) ? raw : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function destroyHls() {
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+    }
+
+    function loadSource(url, label) {
+      statusEl.textContent = "";
+      destroyHls();
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+
+      if (!url) {
+        statusEl.textContent = "Энэ кинонд холбоос бүртгэгдээгүй байна.";
+        return;
+      }
+
+      const isHls = /\.m3u8(\?.*)?$/i.test(url);
+      if (isHls && window.Hls && window.Hls.isSupported()) {
+        hlsInstance = new window.Hls();
+        hlsInstance.loadSource(url);
+        hlsInstance.attachMedia(video);
+        hlsInstance.on(window.Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) statusEl.textContent = "HLS урсгал ачаалж чадсангүй.";
+        });
+      } else {
+        video.src = url;
+      }
+
+      titleEl.textContent = label || "Кино";
+      video.play().catch(() => {});
+    }
+
+    video.addEventListener("error", () => {
+      statusEl.textContent = "Видео тоглосонгүй — R2 Public URL эсвэл CORS тохиргоогоо шалгана уу.";
+    });
+
+    function renderPlaylist(movies, activeIndex) {
+      if (!movies.length) {
+        gridEl.innerHTML = `<p class="meta">Одоогоор кино бүртгэгдээгүй байна. Админ хэсгээс холбоос нэмнэ үү.</p>`;
+        return;
+      }
+      gridEl.innerHTML = movies.map((m, idx) => `
+        <button type="button" class="item-btn ${idx === activeIndex ? "active" : ""}" data-idx="${idx}">
+          <span class="item-title">${m.title || "Нэргүй кино"}</span>
+          <span class="item-sub">${[m.genre, m.duration, m.director].filter(Boolean).join(" · ") || "URL"}</span>
+        </button>
+      `).join("");
+    }
+
+    const params = new URLSearchParams(location.search);
+    const directUrl = params.get("url");
+    const movies = readMovies();
+    const startIdx = Math.max(0, Math.min(Number(params.get("id") || 0), Math.max(0, movies.length - 1)));
+
+    renderPlaylist(movies, directUrl ? -1 : startIdx);
+
+    if (directUrl) {
+      metaEl.textContent = "Шууд холбоос";
+      loadSource(directUrl, params.get("title") || "Гадаад видео");
+    } else if (movies[startIdx]) {
+      const m = movies[startIdx];
+      metaEl.textContent = [m.genre, m.duration, m.director, m.year].filter(Boolean).join(" · ");
+      loadSource(m.videoUrl, m.title);
+    }
+
+    gridEl.addEventListener("click", e => {
+      const btn = e.target.closest(".item-btn");
+      if (!btn) return;
+      const idx = Number(btn.dataset.idx);
+      const m = movies[idx];
+      if (!m) return;
+      const nextUrl = new URL(location.href);
+      nextUrl.searchParams.delete("url");
+      nextUrl.searchParams.set("id", String(idx));
+      history.replaceState(null, "", nextUrl.toString());
+      metaEl.textContent = [m.genre, m.duration, m.director, m.year].filter(Boolean).join(" · ");
+      renderPlaylist(movies, idx);
+      loadSource(m.videoUrl, m.title);
+    });
+  </script>
+</body>
+</html>
