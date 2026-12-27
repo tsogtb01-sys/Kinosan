@@ -17,7 +17,7 @@
       --danger: #f87171;
       --border: rgba(255, 255, 255, 0.11);
     }
-- { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -261,7 +261,6 @@
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const CLEANED_KEY = "kinosan_legacy_cleaned_v1";
     const FINANCE_KEY = "kinosan_finance_v1";
-    const FINANCE_RESET_KEY = "kinosan_finance_reset_v1";
     const DB_NAME = "kinosan_media_db";
     const STORE_NAME = "videos";
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -296,10 +295,6 @@
     if (!localStorage.getItem(CLEANED_KEY)) {
       localStorage.removeItem(MOVIES_KEY);
       localStorage.setItem(CLEANED_KEY, "1");
-    }
-    if (!localStorage.getItem(FINANCE_RESET_KEY)) {
-      saveJSON(FINANCE_KEY, []);
-      localStorage.setItem(FINANCE_RESET_KEY, "1");
     }
 
     function getAdminApiKey() {
@@ -386,7 +381,6 @@
     }
 
     function recordFinanceAuto(type, note, amount) {
-      if (type === "expense" && note && String(note).toLowerCase().includes("кино")) return;
       const num = Number(amount || 0);
       if (!num) return;
       const items = readJSON(FINANCE_KEY, []);
@@ -495,7 +489,6 @@
       });
     }
     const getVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readonly"); const req = tx.objectStore(STORE_NAME).get(id); req.onsuccess = () => r(req.result || null); req.onerror = () => j(req.error); }); };
-    const deleteVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readwrite"); tx.objectStore(STORE_NAME).delete(id); tx.oncomplete = r; tx.onerror = () => j(tx.error); }); };
 
     function renderFinanceAndChart() {
       const items = readJSON(FINANCE_KEY, []);
@@ -590,6 +583,188 @@
     const mGenreSelect = document.getElementById("mGenre");
     const mCustomGenre = document.getElementById("mCustomGenre");
     const mPosterUrl = document.getElementById("mPosterUrl");
+    const mPosterFile = document.getElementById("mPosterFile");
+    const posterPreview = document.getElementById("posterPreview");
+    const clearPosterBtn = document.getElementById("clearPosterBtn");
+    const mUrl = document.getElementById("mUrl");
+    const mFile = document.getElementById("mFile");
+
+    mGenreSelect.addEventListener("change", () => {
+      const isCustom = mGenreSelect.value === "__custom";
+      mCustomGenre.hidden = !isCustom;
+      mCustomGenre.required = isCustom;
+    });
+
+    mPosterFile.addEventListener("change", () => {
+      const file = mPosterFile.files?.[0];
+      if (!file) return;
+      if (uploadedPosterDataUrl) URL.revokeObjectURL(uploadedPosterDataUrl);
+      uploadedPosterDataUrl = URL.createObjectURL(file);
+      posterPreview.src = uploadedPosterDataUrl;
+      posterPreview.hidden = false;
+      clearPosterBtn.hidden = false;
+    });
+
+    clearPosterBtn.addEventListener("click", () => {
+      mPosterFile.value = "";
+      mPosterUrl.value = "";
+      if (uploadedPosterDataUrl) URL.revokeObjectURL(uploadedPosterDataUrl);
+      uploadedPosterDataUrl = "";
+      posterPreview.removeAttribute("src");
+      posterPreview.hidden = true;
+      clearPosterBtn.hidden = true;
+    });
+
+    document.getElementById("userSearchInput").addEventListener("input", renderUsers);
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      document.getElementById("userSearchInput").value = "";
+      renderUsers();
+    });
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      renderFinanceAndChart();
+      renderUsers();
+      renderMovies();
+    });
+
+    document.getElementById("usersBody").addEventListener("click", e => {
+      const users = readJSON(USERS_KEY, []);
+      if (e.target.dataset.extend !== undefined) {
+        const idx = Number(e.target.dataset.extend);
+        const u = users[idx];
+        if (!u) return;
+        const base = Math.max(Date.now(), Number(u.expiresAt || 0));
+        u.expiresAt = base + 30 * DAY_MS;
+        saveJSON(USERS_KEY, users);
+        syncSessionForUser(u);
+        recordFinanceAuto("income", `${u.contact || u.name} +30 хоног`, EXTEND_PRICE_MNT);
+        renderUsers();
+        renderFinanceAndChart();
+        showToast("+30 хоног сунгалаа.");
+      } else if (e.target.dataset.revoke !== undefined) {
+        const idx = Number(e.target.dataset.revoke);
+        const u = users[idx];
+        if (!u) return;
+        u.expiresAt = 0;
+        saveJSON(USERS_KEY, users);
+        syncSessionForUser(u);
+        renderUsers();
+        showToast("Багц цуцаллаа.");
+      } else if (e.target.dataset.delUser !== undefined) {
+        const idx = Number(e.target.dataset.delUser);
+        const u = users[idx];
+        if (!u || !confirm(`${u.contact || u.name} хэрэглэгчийг устгах уу?`)) return;
+        users.splice(idx, 1);
+        saveJSON(USERS_KEY, users);
+        renderUsers();
+        showToast("Хэрэглэгч устгагдлаа.");
+      }
+    });
+
+    document.getElementById("movieForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const submitBtn = document.getElementById("movieSubmitBtn");
+      submitBtn.disabled = true;
+      try {
+        let posterUrl = mPosterUrl.value.trim();
+        let videoUrl = mUrl.value.trim();
+        const posterFile = mPosterFile.files?.[0];
+        const videoFile = mFile.files?.[0];
+
+        if (posterFile) posterUrl = await apiUploadFile(posterFile, "posters");
+        if (videoFile) videoUrl = await apiUploadFile(videoFile, "videos");
+
+        const genre = mGenreSelect.value === "__custom" ? mCustomGenre.value.trim() : mGenreSelect.value;
+        const payload = {
+          title: document.getElementById("mTitle").value.trim(),
+          duration: document.getElementById("mDuration").value.trim(),
+          genre,
+          director: document.getElementById("mDirector").value.trim(),
+          poster_url: posterUrl,
+          video_url: videoUrl,
+          file_name: videoFile?.name || "",
+        };
+
+        await apiInsertMovie(payload);
+        if (MOVIE_UPLOAD_COST_MNT > 0) {
+          recordFinanceAuto("expense", `Кино: ${payload.title}`, MOVIE_UPLOAD_COST_MNT);
+        }
+        e.target.reset();
+        mCustomGenre.hidden = true;
+        posterPreview.hidden = true;
+        clearPosterBtn.hidden = true;
+        if (uploadedPosterDataUrl) URL.revokeObjectURL(uploadedPosterDataUrl);
+        uploadedPosterDataUrl = "";
+        await renderMovies();
+        renderFinanceAndChart();
+        showToast("Кино нэмэгдлээ.");
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || "Кино нэмэхэд алдаа гарлаа.");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    document.getElementById("moviesBody").addEventListener("click", async e => {
+      const playIdx = e.target.dataset.playIdx;
+      if (playIdx !== undefined) {
+        const movie = cachedMovies[Number(playIdx)];
+        if (!movie) return;
+        const player = document.getElementById("videoPlayer");
+        document.getElementById("playerTitle").textContent = movie.title || "Кино";
+        if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
+        const url = movie.video_url || movie.videoUrl || "";
+        const mediaId = movie.media_id || movie.mediaId || "";
+        if (url) {
+          player.src = url;
+        } else if (mediaId) {
+          const blob = await getVideoBlob(mediaId);
+          if (!blob) { showToast("Видео файл олдсонгүй."); return; }
+          activeObjectUrl = URL.createObjectURL(blob);
+          player.src = activeObjectUrl;
+        }
+        document.getElementById("playerBackdrop").hidden = false;
+        return;
+      }
+
+      const delId = e.target.dataset.delId;
+      if (delId !== undefined) {
+        const movie = cachedMovies[Number(e.target.dataset.delMovie)];
+        if (!confirm(`${movie?.title || "Кино"} устгах уу?`)) return;
+        try {
+          await apiRemoveMovie(delId || movie?.id || "");
+          await renderMovies();
+          showToast("Кино устгагдлаа.");
+        } catch (err) {
+          console.error(err);
+          showToast("Устгахад алдаа гарлаа.");
+        }
+      }
+    });
+
+    document.getElementById("clearMoviesBtn").addEventListener("click", async () => {
+      if (!cachedMovies.length || !confirm("Бүх киног устгах уу?")) return;
+      try {
+        for (const m of cachedMovies) {
+          if (m.id !== undefined) await apiRemoveMovie(m.id);
+        }
+        await renderMovies();
+        showToast("Бүх кино устгагдлаа.");
+      } catch (err) {
+        console.error(err);
+        showToast("Зарим киног устгахад алдаа гарлаа.");
+      }
+    });
+
+    document.getElementById("closePlayerBtn").addEventListener("click", () => {
+      const player = document.getElementById("videoPlayer");
+      player.pause();
+      player.removeAttribute("src");
+      if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
+      document.getElementById("playerBackdrop").hidden = true;
+    });
+
+    applyAdminGate();
   </script>
 </body>
 </html>
