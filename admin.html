@@ -17,7 +17,7 @@
       --danger: #f87171;
       --border: rgba(255, 255, 255, 0.11);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+- { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -252,7 +252,7 @@
     const SUPER_ADMIN_PHONE = "+97694299283";
     const SUPER_ADMIN_PIN = "1011";
     const EXTEND_PRICE_MNT = 24900;
-    const MOVIE_UPLOAD_COST_MNT = 5000;
+    const MOVIE_UPLOAD_COST_MNT = 0;
 
     const ADMINS_KEY = "kinosan_admins_v1";
     const ADMIN_AUTH_KEY = "kinosan_admin_auth_v1";
@@ -261,6 +261,7 @@
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const CLEANED_KEY = "kinosan_legacy_cleaned_v1";
     const FINANCE_KEY = "kinosan_finance_v1";
+    const FINANCE_RESET_KEY = "kinosan_finance_reset_v1";
     const DB_NAME = "kinosan_media_db";
     const STORE_NAME = "videos";
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -295,6 +296,10 @@
     if (!localStorage.getItem(CLEANED_KEY)) {
       localStorage.removeItem(MOVIES_KEY);
       localStorage.setItem(CLEANED_KEY, "1");
+    }
+    if (!localStorage.getItem(FINANCE_RESET_KEY)) {
+      saveJSON(FINANCE_KEY, []);
+      localStorage.setItem(FINANCE_RESET_KEY, "1");
     }
 
     function getAdminApiKey() {
@@ -381,8 +386,11 @@
     }
 
     function recordFinanceAuto(type, note, amount) {
+      if (type === "expense" && note && String(note).toLowerCase().includes("кино")) return;
+      const num = Number(amount || 0);
+      if (!num) return;
       const items = readJSON(FINANCE_KEY, []);
-      items.unshift({ id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type, month: currentMonthKey(0), note, amount: Number(amount || 0), auto: true });
+      items.unshift({ id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type, month: currentMonthKey(0), note, amount: num, auto: true });
       saveJSON(FINANCE_KEY, items);
     }
 
@@ -582,215 +590,6 @@
     const mGenreSelect = document.getElementById("mGenre");
     const mCustomGenre = document.getElementById("mCustomGenre");
     const mPosterUrl = document.getElementById("mPosterUrl");
-    const mPosterFile = document.getElementById("mPosterFile");
-    const posterPreview = document.getElementById("posterPreview");
-    const clearPosterBtn = document.getElementById("clearPosterBtn");
-    const mUrl = document.getElementById("mUrl");
-    const mFile = document.getElementById("mFile");
-    const movieSubmitBtn = document.getElementById("movieSubmitBtn");
-
-    function syncPosterPreview() {
-      const src = uploadedPosterDataUrl || mPosterUrl.value.trim();
-      if (src) {
-        posterPreview.src = src;
-        posterPreview.hidden = false;
-        clearPosterBtn.hidden = false;
-      } else {
-        posterPreview.removeAttribute("src");
-        posterPreview.hidden = true;
-        clearPosterBtn.hidden = true;
-      }
-    }
-
-    mGenreSelect.addEventListener("change", () => {
-      const isCustom = mGenreSelect.value === "__custom";
-      mCustomGenre.hidden = !isCustom;
-      mCustomGenre.required = isCustom;
-    });
-
-    mPosterUrl.addEventListener("input", () => {
-      if (mPosterUrl.value.trim()) uploadedPosterDataUrl = "";
-      syncPosterPreview();
-    });
-
-    clearPosterBtn.addEventListener("click", () => {
-      uploadedPosterDataUrl = "";
-      mPosterUrl.value = "";
-      mPosterFile.value = "";
-      syncPosterPreview();
-    });
-
-    mPosterFile.addEventListener("change", async () => {
-      const file = mPosterFile.files?.[0];
-      if (!file) return;
-      try {
-        movieSubmitBtn.disabled = true;
-        const url = await apiUploadFile(file, "posters");
-        uploadedPosterDataUrl = url;
-        mPosterUrl.value = url;
-        syncPosterPreview();
-        showToast("Постер R2 руу хуулагдлаа.");
-      } catch (err) {
-        showToast(err.message || "Постер хуулахад алдаа гарлаа.");
-      } finally {
-        movieSubmitBtn.disabled = false;
-      }
-    });
-
-    mFile.addEventListener("change", async () => {
-      const file = mFile.files?.[0];
-      if (!file) return;
-      try {
-        movieSubmitBtn.disabled = true;
-        const url = await apiUploadFile(file, "videos");
-        mUrl.value = url;
-        showToast("Видео R2 руу хуулагдлаа.");
-      } catch (err) {
-        showToast(err.message || "Видео хуулахад алдаа гарлаа.");
-      } finally {
-        movieSubmitBtn.disabled = false;
-      }
-    });
-
-    document.getElementById("movieForm").addEventListener("submit", async e => {
-      e.preventDefault();
-      try {
-        movieSubmitBtn.disabled = true;
-        const title = document.getElementById("mTitle").value.trim();
-        const duration = document.getElementById("mDuration").value.trim();
-        const genre = mGenreSelect.value === "__custom" ? mCustomGenre.value.trim() : mGenreSelect.value;
-        const director = document.getElementById("mDirector").value.trim();
-
-        let posterUrl = mPosterUrl.value.trim() || uploadedPosterDataUrl;
-        if (!posterUrl && mPosterFile.files?.[0]) {
-          posterUrl = await apiUploadFile(mPosterFile.files[0], "posters");
-        }
-
-        let videoUrl = mUrl.value.trim();
-        if (!videoUrl && mFile.files?.[0]) {
-          videoUrl = await apiUploadFile(mFile.files[0], "videos");
-        }
-
-        const payload = {
-          title,
-          duration,
-          genre,
-          director,
-          poster_url: posterUrl || null,
-          video_url: videoUrl || null,
-        };
-
-        await apiInsertMovie(payload);
-        recordFinanceAuto("expense", `Кино нэмсэн: ${title}`, MOVIE_UPLOAD_COST_MNT);
-        e.target.reset();
-        uploadedPosterDataUrl = "";
-        mCustomGenre.hidden = true;
-        syncPosterPreview();
-        renderFinanceAndChart();
-        await renderMovies();
-        showToast("Кино амжилттай нэмэгдлээ.");
-      } catch (err) {
-        showToast(err.message || "Кино нэмэхэд алдаа гарлаа.");
-      } finally {
-        movieSubmitBtn.disabled = false;
-      }
-    });
-
-    document.getElementById("moviesBody").addEventListener("click", async e => {
-      const playIdx = e.target.dataset.playIdx;
-      if (playIdx !== undefined) {
-        const movie = cachedMovies[Number(playIdx)];
-        const videoUrl = movie?.video_url || movie?.videoUrl || "";
-        const mediaId = movie?.media_id || movie?.mediaId || "";
-        const player = document.getElementById("videoPlayer");
-        document.getElementById("playerTitle").textContent = movie?.title || "Кино";
-        if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
-        if (videoUrl) {
-          player.src = videoUrl;
-        } else if (mediaId) {
-          const blob = await getVideoBlob(mediaId);
-          if (blob) {
-            activeObjectUrl = URL.createObjectURL(blob);
-            player.src = activeObjectUrl;
-          }
-        }
-        document.getElementById("playerBackdrop").hidden = false;
-        return;
-      }
-
-      const delIdx = e.target.dataset.delMovie;
-      if (delIdx !== undefined) {
-        const movie = cachedMovies[Number(delIdx)];
-        const id = e.target.dataset.delId || movie?.id;
-        if (!confirm(`"${movie?.title || "Кино"}" устгах уу?`)) return;
-        try {
-          if (id) await apiRemoveMovie(id);
-          if (movie?.media_id || movie?.mediaId) await deleteVideoBlob(movie.media_id || movie.mediaId);
-          await renderMovies();
-          showToast("Кино устгагдлаа.");
-        } catch (err) {
-          showToast(err.message || "Устгахад алдаа гарлаа.");
-        }
-      }
-    });
-
-    document.getElementById("clearMoviesBtn").addEventListener("click", async () => {
-      if (!confirm("Бүх киног устгах уу?")) return;
-      for (const m of cachedMovies) {
-        if (m.id) {
-          try { await apiRemoveMovie(m.id); } catch {}
-        }
-      }
-      await renderMovies();
-      showToast("Кинонууд устгагдлаа.");
-    });
-
-    document.getElementById("closePlayerBtn").addEventListener("click", () => {
-      const player = document.getElementById("videoPlayer");
-      player.pause();
-      player.removeAttribute("src");
-      if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
-      document.getElementById("playerBackdrop").hidden = true;
-    });
-
-    document.getElementById("usersBody").addEventListener("click", e => {
-      const users = readJSON(USERS_KEY, []);
-      if (e.target.dataset.extend !== undefined) {
-        const idx = Number(e.target.dataset.extend);
-        const u = users[idx];
-        if (!u) return;
-        u.expiresAt = Math.max(Date.now(), Number(u.expiresAt || 0)) + 30 * DAY_MS;
-        saveJSON(USERS_KEY, users);
-        syncSessionForUser(u);
-        recordFinanceAuto("income", `Багц сунгалт: ${u.contact}`, EXTEND_PRICE_MNT);
-        renderUsers(); renderFinanceAndChart();
-      } else if (e.target.dataset.revoke !== undefined) {
-        const idx = Number(e.target.dataset.revoke);
-        const u = users[idx];
-        if (!u) return;
-        u.expiresAt = 0;
-        saveJSON(USERS_KEY, users);
-        syncSessionForUser(u);
-        renderUsers();
-      } else if (e.target.dataset.delUser !== undefined) {
-        const idx = Number(e.target.dataset.delUser);
-        users.splice(idx, 1);
-        saveJSON(USERS_KEY, users);
-        renderUsers();
-      }
-    });
-
-    document.getElementById("userSearchInput").addEventListener("input", renderUsers);
-    document.getElementById("clearSearchBtn").addEventListener("click", () => {
-      document.getElementById("userSearchInput").value = "";
-      renderUsers();
-    });
-    document.getElementById("refreshBtn").addEventListener("click", () => {
-      renderUsers();
-      renderMovies();
-    });
-
-    applyAdminGate();
   </script>
 </body>
 </html>
