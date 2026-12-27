@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     console.error("R2 upload error:", err);
-    return res.status(500).json({ error: "Upload failed" });
+    return res.status(500).json({ error: err?.message || "Upload failed" });
   }
 }
 
