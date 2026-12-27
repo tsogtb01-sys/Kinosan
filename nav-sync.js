@@ -48,7 +48,7 @@
 
   const headerHTML = `
     <header class="ks-topbar">
-      <a class="ks-brand" href="index.html"><span class="ks-badge">KS</span><span>КИНО САН</span></a>
+      <a class="ks-brand" href="index.html"><span class="ks-badge">MK</span><span>MNKINO</span></a>
       <nav class="ks-pills">
         <a class="ks-item ${page === "index.html" ? "active" : ""}" href="index.html">Нүүр</a>
         <div class="ks-dd">
@@ -60,7 +60,7 @@
             <a href="genre.html?genre=Thriller">Thriller</a>
           </div>
         </div>
-        <a class="ks-item ${page === "catalog.html" ? "active" : ""}" href="catalog.html">Кино сан</a>
+        <a class="ks-item ${page === "catalog.html" ? "active" : ""}" href="catalog.html">MNKINO</a>
         <a class="ks-item ${page === "plans.html" ? "active" : ""}" href="plans.html">Багц</a>
         <a class="ks-item ${page === "purchased.html" ? "active" : ""}" href="purchased.html">Миний авсан</a>
       </nav>
