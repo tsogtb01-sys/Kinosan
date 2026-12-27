@@ -72,8 +72,8 @@
     .chart-svg { width: 100%; min-width: 620px; height: 240px; display: block; }
 
     .form-grid-admin { display: grid; grid-template-columns: 1.4fr 1.2fr 0.9fr auto; gap: 10px; align-items: center; }
-    .form-grid-movie { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.4fr 1.6fr auto; gap: 10px; align-items: center; }
-    @media (max-width: 980px) { .form-grid-admin, .form-grid-movie { grid-template-columns: 1fr 1fr; } }
+    .form-grid-movie { display: grid; grid-template-columns: 1.4fr 0.9fr 0.9fr 1.2fr 1.8fr 1.3fr auto; gap: 10px; align-items: center; }
+    @media (max-width: 1100px) { .form-grid-admin, .form-grid-movie { grid-template-columns: 1fr 1fr; } }
 
     input, select {
       font: inherit; font-size: 0.9rem; color: var(--text); background: var(--card);
@@ -141,7 +141,7 @@
       <div class="panel-head">
         <div>
           <h2>Орлого / Зарлага / Ашгийн график (Автомат)</h2>
-          <p style="color:var(--muted);font-size:0.86rem;">Устгах боломжгүй. Verify.MN баталгаажсан төлбөр болон киноны зардал сервертэй синклэгдэнэ.</p>
+          <p style="color:var(--muted);font-size:0.86rem;">Устгах боломжгүй.</p>
         </div>
         <div class="chart-legend">
           <span><i class="legend-dot" style="background:#22c55e;"></i>Орлого</span>
@@ -192,7 +192,7 @@
     </section>
 
     <section class="panel">
-      <h2>Кино нэмэх</h2>
+      <h2>Кино нэмэх (URL эсвэл файл)</h2>
       <form id="movieForm" class="form-grid-movie">
         <input id="mTitle" type="text" placeholder="Киноны нэр" required />
         <input id="mDuration" type="text" placeholder="Цаг" required />
@@ -203,12 +203,13 @@
           <option value="Thriller">Thriller</option>
         </select>
         <input id="mDirector" type="text" placeholder="Зохиогч" required />
-        <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" required />
+        <input id="mUrl" type="url" placeholder="Видео холбоос (https://...mp4)" />
+        <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" />
         <button type="submit" class="accent">Оруулах</button>
       </form>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Нэр</th><th>Цаг</th><th>Төрөл</th><th>Зохиогч</th><th>Файл</th><th>Үйлдэл</th></tr></thead>
+          <thead><tr><th>Нэр</th><th>Цаг</th><th>Төрөл</th><th>Зохиогч</th><th>Эх сурвалж</th><th>Үйлдэл</th></tr></thead>
           <tbody id="moviesBody"></tbody>
         </table>
       </div>
@@ -224,7 +225,6 @@
   <div id="toast" class="toast" hidden></div>
 
   <script>
-    const API_BASE = window.KINOSAN_API_BASE || ""; // Жишээ: "https://api.yourdomain.com" (нэг домайн бол хоосон "")
     const SUPER_ADMIN_PHONE = "+97694299283";
     const SUPER_ADMIN_PIN = "1011";
     const EXTEND_PRICE_MNT = 24900;
@@ -264,62 +264,10 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
 
-    function recordFinanceAuto(type, note, amount, externalId = "") {
+    function recordFinanceAuto(type, note, amount) {
       const items = readJSON(FINANCE_KEY, []);
-      if (externalId && items.some(i => i.externalId === externalId)) return;
-      items.unshift({
-        id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        externalId,
-        type,
-        month: currentMonthKey(0),
-        note,
-        amount: Number(amount || 0),
-        auto: true
-      });
+      items.unshift({ id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type, month: currentMonthKey(0), note, amount: Number(amount || 0), auto: true });
       saveJSON(FINANCE_KEY, items);
-    }
-
-    async function syncFromVerifyServer() {
-      if (!API_BASE && location.protocol === "file:") return;
-      try {
-        const res = await fetch(`${API_BASE}/api/admin/overview`, { cache: "no-store" });
-        if (!res.ok) return;
-        const data = await res.json();
-
-        if (Array.isArray(data.users)) {
-          const localUsers = readJSON(USERS_KEY, []);
-          const byPhone = new Map(localUsers.map(u => [normalizePhone(u.contact), { ...u }]));
-          for (const su of data.users) {
-            const p = normalizePhone(su.phone);
-            const cur = byPhone.get(p) || { name: "—", contact: p, pin: "—", verified: true, expiresAt: 0 };
-            cur.expiresAt = Math.max(Number(cur.expiresAt || 0), Number(su.expiresAt || 0));
-            byPhone.set(p, cur);
-          }
-          saveJSON(USERS_KEY, [...byPhone.values()]);
-        }
-
-        if (Array.isArray(data.finance)) {
-          for (const sf of data.finance) {
-            const month = sf.paidAt ? new Date(sf.paidAt).toISOString().slice(0, 7) : currentMonthKey(0);
-            const items = readJSON(FINANCE_KEY, []);
-            const extId = sf.id || `srv_${sf.phone}_${sf.paidAt}`;
-            if (!items.some(i => i.externalId === extId)) {
-              items.unshift({
-                id: `srv_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-                externalId: extId,
-                type: sf.type || "income",
-                month,
-                note: sf.note || `Verify.MN — ${sf.phone || ""}`,
-                amount: Number(sf.amount || 0),
-                auto: true
-              });
-              saveJSON(FINANCE_KEY, items);
-            }
-          }
-        }
-      } catch {
-        // Сервер холбогдоогүй үед локал өгөгдөл хэвээр ажиллана
-      }
     }
 
     function getAdmins() {
@@ -338,7 +286,7 @@
     const isAdminAuthed = () => Boolean(getAdminAuth()?.phone);
     const isSuperAdmin = () => normalizePhone(getAdminAuth()?.phone) === SUPER_ADMIN_PHONE;
 
-    async function applyAdminGate() {
+    function applyAdminGate() {
       const authed = isAdminAuthed();
       const superMode = isSuperAdmin();
       const auth = getAdminAuth();
@@ -352,7 +300,6 @@
       badge.hidden = !authed;
       if (authed) {
         badge.textContent = superMode ? "ҮНДСЭН АДМИН" : `АДМИН · ${auth.name || auth.phone}`;
-        await syncFromVerifyServer();
         renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies();
       }
     }
@@ -483,7 +430,11 @@
       const movies = readJSON(MOVIES_KEY, []);
       document.getElementById("statMovies").textContent = movies.length;
       document.getElementById("moviesBody").innerHTML = movies.length
-        ? movies.map((m, idx) => `<tr><td><strong>${m.title}</strong></td><td>${m.duration || "—"}</td><td>${m.genre || "—"}</td><td>${m.director || "—"}</td><td>${m.fileName || "—"}</td><td class="actions">${m.mediaId ? `<button type="button" class="ok" data-play-movie="${m.mediaId}" data-title="${m.title}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-movie="${idx}">Устгах</button></td></tr>`).join("")
+        ? movies.map((m, idx) => {
+            const srcLabel = m.videoUrl ? "Гадаад URL" : (m.fileName || "—");
+            const canPlay = Boolean(m.videoUrl || m.mediaId);
+            return `<tr><td><strong>${m.title}</strong></td><td>${m.duration || "—"}</td><td>${m.genre || "—"}</td><td>${m.director || "—"}</td><td>${srcLabel}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-movie="${idx}">Устгах</button></td></tr>`;
+          }).join("")
         : `<tr><td colspan="6" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
     }
 
@@ -516,13 +467,28 @@
     document.getElementById("movieForm").addEventListener("submit", async e => {
       e.preventDefault();
       if (!isAdminAuthed()) return;
-      const file = document.getElementById("mFile").files?.[0];
-      if (!file) return;
+      const videoUrl = document.getElementById("mUrl").value.trim();
+      const file = document.getElementById("mFile").files?.[0] || null;
+      if (!videoUrl && !file) { showToast("Видео холбоос эсвэл файл оруулна уу."); return; }
+
       const title = document.getElementById("mTitle").value.trim();
-      const mediaId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      try { await saveVideoBlob(mediaId, file); } catch { showToast("Алдаа гарлаа."); return; }
+      let mediaId = null;
+      if (!videoUrl && file) {
+        mediaId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        try { await saveVideoBlob(mediaId, file); } catch { showToast("Алдаа гарлаа."); return; }
+      }
+
       const movies = readJSON(MOVIES_KEY, []);
-      movies.unshift({ title, duration: document.getElementById("mDuration").value.trim(), genre: document.getElementById("mGenre").value, director: document.getElementById("mDirector").value.trim(), year: new Date().getFullYear(), fileName: file.name, mediaId });
+      movies.unshift({
+        title,
+        duration: document.getElementById("mDuration").value.trim(),
+        genre: document.getElementById("mGenre").value,
+        director: document.getElementById("mDirector").value.trim(),
+        year: new Date().getFullYear(),
+        videoUrl: videoUrl || "",
+        fileName: file ? file.name : "",
+        mediaId
+      });
       saveJSON(MOVIES_KEY, movies);
       recordFinanceAuto("expense", `Кино оруулах — ${title}`, MOVIE_UPLOAD_COST_MNT);
       e.target.reset(); renderMovies(); renderFinanceAndChart(); showToast("Нэмэгдлээ.");
@@ -530,14 +496,25 @@
 
     document.getElementById("moviesBody").addEventListener("click", async e => {
       if (!isAdminAuthed()) return;
-      const playId = e.target.dataset.playMovie;
-      if (playId) {
-        const blob = await getVideoBlob(playId); if (!blob) return;
-        if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
-        activeObjectUrl = URL.createObjectURL(blob);
+      const playIdxRaw = e.target.dataset.playIdx;
+      if (playIdxRaw !== undefined) {
+        const movie = readJSON(MOVIES_KEY, [])[Number(playIdxRaw)];
+        if (!movie) return;
         const video = document.getElementById("videoPlayer");
-        video.src = activeObjectUrl;
-        document.getElementById("playerTitle").textContent = e.target.dataset.title || "Кино";
+        if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
+
+        if (movie.videoUrl) {
+          video.src = movie.videoUrl;
+        } else if (movie.mediaId) {
+          const blob = await getVideoBlob(movie.mediaId);
+          if (!blob) { showToast("Локал видео олдсонгүй."); return; }
+          activeObjectUrl = URL.createObjectURL(blob);
+          video.src = activeObjectUrl;
+        } else {
+          return;
+        }
+
+        document.getElementById("playerTitle").textContent = movie.title || "Кино";
         document.getElementById("playerBackdrop").hidden = false;
         video.play().catch(() => {});
         return;
@@ -558,11 +535,7 @@
 
     document.getElementById("userSearchInput").addEventListener("input", renderUsers);
     document.getElementById("clearSearchBtn").addEventListener("click", () => { document.getElementById("userSearchInput").value = ""; renderUsers(); });
-    document.getElementById("refreshBtn").addEventListener("click", async () => {
-      await syncFromVerifyServer();
-      renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies();
-      showToast("Шинэчлэгдлээ.");
-    });
+    document.getElementById("refreshBtn").addEventListener("click", () => { renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies(); showToast("Шинэчлэгдлээ."); });
 
     getAdmins();
     applyAdminGate();
