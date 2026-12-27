@@ -264,9 +264,13 @@
     const STORE_NAME = "videos";
     const DAY_MS = 24 * 60 * 60 * 1000;
 
+    const MOVIES_API = "/api/movies";
+    const ADMIN_API_KEY_STORAGE = "mnkino_admin_api_key";
+
     let toastTimer = null;
     let activeObjectUrl = null;
     let uploadedPosterDataUrl = "";
+    let cachedMovies = [];
 
     const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
     const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -287,6 +291,47 @@
     if (!localStorage.getItem(CLEANED_KEY)) {
       localStorage.removeItem(MOVIES_KEY);
       localStorage.setItem(CLEANED_KEY, "1");
+    }
+
+    function getAdminApiKey() {
+      let key = sessionStorage.getItem(ADMIN_API_KEY_STORAGE) || "";
+      if (!key) {
+        key = (window.prompt("ADMIN_API_KEY оруулна уу:") || "").trim();
+        if (key) sessionStorage.setItem(ADMIN_API_KEY_STORAGE, key);
+      }
+      return key;
+    }
+
+    async function apiListMovies() {
+      const res = await fetch(MOVIES_API, { cache: "no-store" });
+      if (!res.ok) throw new Error(`GET /api/movies -> ${res.status}`);
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    }
+
+    async function apiInsertMovie(payload) {
+      const adminKey = getAdminApiKey();
+      const res = await fetch(MOVIES_API, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-key": adminKey,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 401) sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
+      if (!res.ok) throw new Error(`POST /api/movies -> ${res.status}`);
+      return res.json();
+    }
+
+    async function apiRemoveMovie(id) {
+      const adminKey = getAdminApiKey();
+      const res = await fetch(`${MOVIES_API}?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { "x-admin-key": adminKey },
+      });
+      if (res.status === 401) sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
+      if (!res.ok) throw new Error(`DELETE /api/movies -> ${res.status}`);
     }
 
     function currentMonthKey(offsetMonths = 0) {
@@ -451,22 +496,38 @@
       document.getElementById("usersBody").innerHTML = filtered.length
         ? filtered.map(({ user: u, idx }) => {
             const active = (u.expiresAt || 0) > now;
-            return `<tr><td><strong>${u.name || "—"}</strong></td><td>${u.contact || "—"}</td><td>${u.pin || "—"}</td><td><span class="badge ${active ? "active" : ""}">${active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй"}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
+            return `<tr><td><strong>${u.name || "—"}</strong></td><td>${u.contact || "—"}</td><td>${u.pin || "—"}</td><td><span class="badge ${active ? "active" : ""}">${active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй"}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" class="revoke" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
           }).join("")
         : `<tr><td colspan="5" style="color:var(--muted);">Хэрэглэгч байхгүй.</td></tr>`;
     }
 
-    function renderMovies() {
-      const movies = readJSON(MOVIES_KEY, []);
+    async function renderMovies() {
+      const tbody = document.getElementById("moviesBody");
+      let movies = [];
+      try {
+        movies = await apiListMovies();
+        cachedMovies = movies;
+        saveJSON(MOVIES_KEY, movies);
+      } catch (err) {
+        console.error(err);
+        movies = readJSON(MOVIES_KEY, []);
+        cachedMovies = movies;
+        showToast("API-аас кино уншихад алдаа гарлаа.");
+      }
+
       document.getElementById("statMovies").textContent = movies.length;
-      document.getElementById("moviesBody").innerHTML = movies.length
+      tbody.innerHTML = movies.length
         ? movies.map((m, idx) => {
-            const srcLabel = m.videoUrl ? "Гадаад URL" : (m.fileName || "—");
-            const canPlay = Boolean(m.videoUrl || m.mediaId);
-            const posterCell = m.poster
-              ? `<img class="thumb-poster" src="${String(m.poster).replace(/"/g, "&quot;")}" alt="${String(m.title || "").replace(/"/g, "&quot;")}" />`
+            const videoUrl = m.video_url || m.videoUrl || "";
+            const fileName = m.file_name || m.fileName || "";
+            const mediaId = m.media_id || m.mediaId || "";
+            const poster = m.poster_url || m.poster || "";
+            const srcLabel = videoUrl ? "Гадаад URL" : (fileName || "—");
+            const canPlay = Boolean(videoUrl || mediaId);
+            const posterCell = poster
+              ? `<img class="thumb-poster" src="${String(poster).replace(/"/g, "&quot;")}" alt="${String(m.title || "").replace(/"/g, "&quot;")}" />`
               : `<span class="badge">—</span>`;
-            return `<tr><td>${posterCell}</td><td><strong>${m.title}</strong></td><td>${m.duration || "—"}</td><td>${m.genre || "—"}</td><td>${m.director || "—"}</td><td>${srcLabel}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-movie="${idx}">Устгах</button></td></tr>`;
+            return `<tr><td>${posterCell}</td><td><strong>${m.title}</strong></td><td>${m.duration || "—"}</td><td>${m.genre || "—"}</td><td>${m.director || "—"}</td><td>${srcLabel}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${m.id ?? ""}" data-del-movie="${idx}">Устгах</button></td></tr>`;
           }).join("")
         : `<tr><td colspan="7" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
     }
@@ -526,12 +587,16 @@
     document.getElementById("clearMoviesBtn").addEventListener("click", async () => {
       if (!isAdminAuthed()) return;
       if (!confirm("Бүх киног устгах уу?")) return;
-      const movies = readJSON(MOVIES_KEY, []);
+      const movies = cachedMovies.length ? cachedMovies : readJSON(MOVIES_KEY, []);
       for (const m of movies) {
-        if (m?.mediaId) await deleteVideoBlob(m.mediaId).catch(() => {});
+        if (m?.id !== undefined && m?.id !== null && m?.id !== "") {
+          await apiRemoveMovie(m.id).catch(() => {});
+        }
+        const mediaId = m?.media_id || m?.mediaId;
+        if (mediaId) await deleteVideoBlob(mediaId).catch(() => {});
       }
       saveJSON(MOVIES_KEY, []);
-      renderMovies();
+      await renderMovies();
       showToast("Бүх кино устгагдлаа.");
     });
 
@@ -566,78 +631,106 @@
         : mGenreSelect.value;
       const poster = uploadedPosterDataUrl || mPosterUrl.value.trim();
       const title = document.getElementById("mTitle").value.trim();
+      const duration = document.getElementById("mDuration").value.trim();
+      const director = document.getElementById("mDirector").value.trim();
+
       let mediaId = null;
-      if (!videoUrl && file) {
+      if (file) {
         mediaId = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        try { await saveVideoBlob(mediaId, file); } catch { showToast("Алдаа гарлаа."); return; }
+        await saveVideoBlob(mediaId, file);
       }
 
-      const movies = readJSON(MOVIES_KEY, []);
-      movies.unshift({
-        title,
-        duration: document.getElementById("mDuration").value.trim(),
-        genre,
-        director: document.getElementById("mDirector").value.trim(),
-        year: new Date().getFullYear(),
-        poster,
-        videoUrl: videoUrl || "",
-        fileName: file ? file.name : "",
-        mediaId
-      });
-      saveJSON(MOVIES_KEY, movies);
-      recordFinanceAuto("expense", `Кино оруулах — ${title}`, MOVIE_UPLOAD_COST_MNT);
-      e.target.reset();
-      mCustomGenre.hidden = true;
-      mCustomGenre.required = false;
-      uploadedPosterDataUrl = "";
-      syncPosterPreview();
-      renderMovies(); renderFinanceAndChart(); showToast("Нэмэгдлээ.");
+      try {
+        await apiInsertMovie({
+          title,
+          duration,
+          genre,
+          director,
+          poster_url: poster || null,
+          video_url: videoUrl || null,
+        });
+        recordFinanceAuto("expense", `Кино оруулалт — ${title}`, MOVIE_UPLOAD_COST_MNT);
+        e.target.reset();
+        uploadedPosterDataUrl = "";
+        mCustomGenre.hidden = true;
+        mCustomGenre.required = false;
+        syncPosterPreview();
+        await renderMovies();
+        renderFinanceAndChart();
+        showToast("Кино нэмэгдлээ.");
+      } catch (err) {
+        console.error(err);
+        showToast(`Хадгалахад алдаа: ${err.message}`);
+      }
     });
 
     document.getElementById("moviesBody").addEventListener("click", async e => {
       if (!isAdminAuthed()) return;
-      const playIdxRaw = e.target.dataset.playIdx;
-      if (playIdxRaw !== undefined) {
-        const movie = readJSON(MOVIES_KEY, [])[Number(playIdxRaw)];
+      const movies = cachedMovies.length ? cachedMovies : readJSON(MOVIES_KEY, []);
+
+      if (e.target.dataset.playIdx !== undefined) {
+        const movie = movies[Number(e.target.dataset.playIdx)];
         if (!movie) return;
         const video = document.getElementById("videoPlayer");
         if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
-
-        if (movie.videoUrl) {
-          video.src = movie.videoUrl;
-        } else if (movie.mediaId) {
-          const blob = await getVideoBlob(movie.mediaId);
+        const videoUrl = movie.video_url || movie.videoUrl || "";
+        const mediaId = movie.media_id || movie.mediaId || "";
+        if (videoUrl) {
+          video.src = videoUrl;
+        } else if (mediaId) {
+          const blob = await getVideoBlob(mediaId);
           if (!blob) { showToast("Локал видео олдсонгүй."); return; }
           activeObjectUrl = URL.createObjectURL(blob);
           video.src = activeObjectUrl;
-        } else {
-          return;
         }
-
         document.getElementById("playerTitle").textContent = movie.title || "Кино";
         document.getElementById("playerBackdrop").hidden = false;
         video.play().catch(() => {});
         return;
       }
+
       if (e.target.dataset.delMovie === undefined) return;
-      const idx = Number(e.target.dataset.delMovie); const movies = readJSON(MOVIES_KEY, []);
-      const removed = movies[idx]; movies.splice(idx, 1); saveJSON(MOVIES_KEY, movies);
-      if (removed?.mediaId) await deleteVideoBlob(removed.mediaId).catch(() => {});
-      renderMovies(); showToast("Устгагдлаа.");
+      const idx = Number(e.target.dataset.delMovie);
+      const target = movies[idx];
+      const id = e.target.dataset.delId || target?.id;
+      if (!confirm(`${target?.title || "Кино"} устгах уу?`)) return;
+
+      try {
+        if (id !== undefined && id !== null && id !== "") {
+          await apiRemoveMovie(id);
+        }
+        const mediaId = target?.media_id || target?.mediaId;
+        if (mediaId) await deleteVideoBlob(mediaId).catch(() => {});
+        await renderMovies();
+        showToast("Устгагдлаа.");
+      } catch (err) {
+        console.error(err);
+        showToast(`Устгахад алдаа: ${err.message}`);
+      }
     });
 
     document.getElementById("closePlayerBtn").addEventListener("click", () => {
       const video = document.getElementById("videoPlayer");
-      video.pause(); video.removeAttribute("src"); video.load();
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
       if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
       document.getElementById("playerBackdrop").hidden = true;
     });
 
     document.getElementById("userSearchInput").addEventListener("input", renderUsers);
-    document.getElementById("clearSearchBtn").addEventListener("click", () => { document.getElementById("userSearchInput").value = ""; renderUsers(); });
-    document.getElementById("refreshBtn").addEventListener("click", () => { renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies(); showToast("Шинэчлэгдлээ."); });
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      document.getElementById("userSearchInput").value = "";
+      renderUsers();
+    });
+    document.getElementById("refreshBtn").addEventListener("click", async () => {
+      renderFinanceAndChart();
+      renderAdmins();
+      renderUsers();
+      await renderMovies();
+      showToast("Шинэчлэгдлээ.");
+    });
 
-    getAdmins();
     applyAdminGate();
   </script>
 </body>
