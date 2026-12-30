@@ -15,7 +15,7 @@
       --accent: #e50914;
       --border: rgba(255, 255, 255, 0.11);
     }
-- { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     html { scroll-behavior: smooth; }
     body {
@@ -144,10 +144,11 @@
       transform: rotate(-11deg) scale(1.08); opacity: 0.52; pointer-events: none;
     }
     .tile {
-      height: 250px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 14px; display: flex; flex-direction: column; justify-content: flex-end;
+      position: relative; height: 250px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
       box-shadow: inset 0 -80px 60px rgba(9, 11, 16, 0.85);
     }
+    .tile span, .tile strong { position: relative; z-index: 2; }
     .tile span { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #fca5a5; }
     .tile strong { font-size: 0.98rem; color: #fff; }
     .hero::after {
@@ -193,9 +194,16 @@
     }
     .movie-card:hover { transform: translateY(-4px); border-color: rgba(229, 9, 20, 0.55); }
     .poster {
-      aspect-ratio: 2 / 3; padding: 12px; display: flex; flex-direction: column;
-      justify-content: space-between; box-shadow: inset 0 -90px 55px rgba(9, 11, 16, 0.92);
+      position: relative; aspect-ratio: 2 / 3; padding: 12px; display: flex; flex-direction: column;
+      justify-content: space-between; overflow: hidden;
     }
+    .poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+    .poster::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(9,11,16,0.12) 0%, rgba(9,11,16,0.94) 100%);
+      z-index: 1; pointer-events: none;
+    }
+    .poster-top, .poster-title { position: relative; z-index: 2; }
     .poster-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
     .tag {
       font-size: 0.66rem; padding: 2px 7px; border-radius: 999px;
@@ -329,6 +337,7 @@
   <div id="toast" class="toast" hidden></div>
 
   <script>
+    const MOVIES_API = "/api/movies";
     const GENRES = ["Drama", "Action", "Comedy", "Thriller"];
     const ROW_LIMIT = 6;
     const DEFAULT_MOVIES = [
@@ -381,6 +390,35 @@
     const getMovies = () => { const s = safeReadJSON(MOVIES_KEY, null); return Array.isArray(s) && s.length ? s : DEFAULT_MOVIES; };
     const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
     const saveSession = () => { try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {} };
+    const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
+    const escapeAttr = s => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+    function getPosterUrl(movie) {
+      const vid = getVideoId(movie);
+      const custom = String(movie?.custom_poster_url || "").trim();
+      const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
+      if (custom && /^https?:\/\//i.test(custom)) {
+        return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}&poster=${encodeURIComponent(custom)}` : custom;
+      }
+      if (rawPoster) return rawPoster;
+      return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+    }
+
+    function getFallbackUrl(movie) {
+      const vid = getVideoId(movie);
+      return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+    }
+
+    function posterHtml(movie, genre) {
+      const gradient = GRADIENTS[genre] || GRADIENTS.Drama;
+      const src = getPosterUrl(movie);
+      const fallback = getFallbackUrl(movie);
+      if (!src) return "";
+      const onerr = fallback && fallback !== src
+        ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeAttr(fallback)}';}else{this.remove();}`
+        : `this.remove();`;
+      return `<img class="poster-img" src="${escapeAttr(src)}" alt="${escapeAttr(movie.title)}" loading="lazy" style="background:${gradient}" onerror="${onerr}" />`;
+    }
 
     function formatContactDisplay(contact) {
       if (!contact) return "";
@@ -401,7 +439,8 @@
       const movies = getMovies();
       document.getElementById("collage").innerHTML = Array.from({ length: 18 }, (_, i) => {
         const m = movies[i % movies.length];
-        return `<div class="tile" style="background:${GRADIENTS[m.genre] || GRADIENTS.Drama}"><span>${m.genre}</span><strong>${m.title}</strong></div>`;
+        const g = m.genre || "Drama";
+        return `<div class="tile" style="background:${GRADIENTS[g] || GRADIENTS.Drama}"><span>${escapeAttr(g)}</span><strong>${escapeAttr(m.title)}</strong></div>`;
       }).join("");
     }
 
@@ -415,6 +454,7 @@
       const html = genresToShow.map(genre => {
         const matches = allMovies.filter(m => m.genre === genre && (!q || m.title.toLowerCase().includes(q)));
         if (!matches.length) return "";
+        const gradient = GRADIENTS[genre] || GRADIENTS.Drama;
         return `
           <div class="genre-row">
             <div class="genre-row-head">
@@ -424,16 +464,17 @@
             <div class="row-grid-6">
               ${matches.slice(0, ROW_LIMIT).map(m => `
                 <article class="movie-card">
-                  <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Drama}">
+                  <div class="poster" style="background:${gradient}">
+                    ${posterHtml(m, genre)}
                     <div class="poster-top">
-                      <span class="tag">${m.genre}</span>
+                      <span class="tag">${genre}</span>
                       <span class="tag ${active ? "open" : ""}">${active ? "НЭЭЛТТЭЙ" : "БАГЦ"}</span>
                     </div>
                     <div class="poster-title">${m.title}</div>
                   </div>
                   <div class="movie-body">
-                    <div class="movie-meta"><span>${m.year}</span><span>${m.duration}</span></div>
-                    <button class="${active ? "primary" : ""}" data-watch="${m.title}">${active ? "Үзэх" : "Эрх авах"}</button>
+                    <div class="movie-meta"><span>${m.year || ""}</span><span>${m.duration || ""}</span></div>
+                    <button class="${active ? "primary" : ""}" data-watch-id="${escapeAttr(getVideoId(m))}" data-watch="${escapeAttr(m.title)}">${active ? "Үзэх" : "Эрх авах"}</button>
                   </div>
                 </article>
               `).join("")}
@@ -459,6 +500,19 @@
       document.getElementById("profilePhone").textContent = formatContactDisplay(session.contact);
 
       renderGenreRows();
+    }
+
+    async function loadMovies() {
+      try {
+        const res = await fetch(MOVIES_API, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length) {
+          try { localStorage.setItem(MOVIES_KEY, JSON.stringify(data)); } catch {}
+          buildCollage();
+          renderGenreRows();
+        }
+      } catch {}
     }
 
     const genreDropdownBtn = document.getElementById("genreDropdownBtn");
@@ -501,9 +555,21 @@
     document.getElementById("searchInput").addEventListener("input", renderGenreRows);
     document.getElementById("genreSelect").addEventListener("change", renderGenreRows);
     document.getElementById("genreRows").addEventListener("click", e => {
-      const title = e.target.dataset.watch; if (!title) return;
-      if (hasAccess()) showToast(`"${title}" тоглуулж байна.`);
-      else { showToast("Багц сонгох хуудас руу шилжиж байна..."); window.location.href = "plans.html"; }
+      const btn = e.target.closest("[data-watch]");
+      if (!btn) return;
+      const title = btn.dataset.watch || "";
+      const id = btn.dataset.watchId || "";
+      if (hasAccess()) {
+        if (id) {
+          const params = new URLSearchParams({ id, title });
+          window.open(`watch.html?${params.toString()}`, "_blank", "noopener,noreferrer");
+        } else {
+          showToast(`"${title}" тоглуулж байна.`);
+        }
+      } else {
+        showToast("Багц сонгох хуудас руу шилжиж байна...");
+        window.location.href = "plans.html";
+      }
     });
     window.addEventListener("storage", e => {
       if (e.key === MOVIES_KEY) { buildCollage(); renderGenreRows(); }
@@ -512,6 +578,7 @@
 
     buildCollage();
     render();
+    loadMovies();
   </script>
 </body>
 </html>
