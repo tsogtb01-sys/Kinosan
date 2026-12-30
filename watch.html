@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Кино үзэх — MNKINO</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0b0d12;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .back {
+      color: #fff;
+      text-decoration: none;
+      background: #1c2230;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .player-box {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #262e40;
+    }
+    .player-box iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+    .meta {
+      margin-top: 18px;
+    }
+    .meta h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+    .meta p {
+      margin: 0;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <a class="back" href="/index.html">← Нүүр хуудас руу буцах</a>
+      <span id="statusText" style="color:#9ca3af;font-size:14px;"></span>
+    </div>
+
+    <div class="player-box">
+      <iframe
+        id="bunnyFrame"
+        src=""
+        loading="eager"
+        allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowfullscreen
+      ></iframe>
+    </div>
+
+    <div class="meta">
+      <h1 id="movieTitle">Кино ачааллаж байна...</h1>
+      <p id="movieInfo"></p>
+    </div>
+  </div>
+
+  <script>
+    const LIBRARY_ID = "857768";
+    const params = new URLSearchParams(window.location.search);
+    const videoId = (params.get("id") || "").trim();
+    const queryTitle = (params.get("title") || "").trim();
+
+    const frame = document.getElementById("bunnyFrame");
+    const titleEl = document.getElementById("movieTitle");
+    const infoEl = document.getElementById("movieInfo");
+    const statusEl = document.getElementById("statusText");
+
+    if (!videoId) {
+      titleEl.textContent = "Киноны ID олдсонгүй.";
+      statusEl.textContent = "Буцаад кино сонгоно уу.";
+    } else {
+      frame.src = `https://iframe.mediadelivery.net/embed/${LIBRARY_ID}/${encodeURIComponent(videoId)}?autoplay=false&preload=true`;
+      titleEl.textContent = queryTitle || "Кино";
+      statusEl.textContent = `ID: ${videoId}`;
+
+      fetch("/api/movies")
+        .then((r) => (r.ok ? r.json() : []))
+        .then((list) => {
+          if (!Array.isArray(list)) return;
+          const found = list.find(
+            (m) => String(m.id) === videoId || String(m.bunny_video_id) === videoId
+          );
+          if (found) {
+            titleEl.textContent = found.title || titleEl.textContent;
+            const parts = [found.genre, found.duration, found.director].filter(Boolean);
+            infoEl.textContent = parts.join(" • ");
+          }
+        })
+        .catch(() => {});
+    }
+  </script>
+</body>
+</html>
