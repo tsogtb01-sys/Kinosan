@@ -3,8 +3,14 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
+  const origin = req.headers.origin || "";
+  const allowedOrigin = "https://kinosan.vercel.app";
+  if (origin && origin !== allowedOrigin) {
+    return res.status(403).json({ error: "Forbidden origin" });
+  }
+
   const token = process.env.GITHUB_TOKEN;
-  const repo = process.env.GITHUB_REPO; // жишээ: "username/mnkino"
+  const repo = process.env.GITHUB_REPO;
   const branch = process.env.GITHUB_BRANCH || "main";
 
   if (!token || !repo) {
@@ -12,10 +18,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { videoId, fileName, base64Data, adminKey } = req.body || {};
-    if (process.env.ADMIN_UPLOAD_KEY && adminKey !== process.env.ADMIN_UPLOAD_KEY) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
+    const { videoId, fileName, base64Data } = req.body || {};
     if (!videoId || !base64Data) {
       return res.status(400).json({ error: "videoId болон base64Data шаардлагатай." });
     }
@@ -33,7 +36,6 @@ export default async function handler(req, res) {
       "Content-Type": "application/json",
     };
 
-    // Байгаа файлын sha-г авна (дахин бичихэд хэрэгтэй)
     let sha;
     const existing = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
     if (existing.ok) {
@@ -61,7 +63,6 @@ export default async function handler(req, res) {
       ok: true,
       videoId: cleanId,
       posterPath: `/${path}`,
-      note: "GitHub руу хадгалагдлаа. Vercel rebuild дуусахад бүх хэрэглэгчид харагдана.",
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Upload failed" });
