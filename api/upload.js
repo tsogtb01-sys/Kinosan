@@ -4,7 +4,7 @@ export default async function handler(req, res) {
   }
 
   const adminKey = req.headers["x-admin-key"];
-  if (!adminKey || adminKey !== process.env.ADMIN_API_KEY) {
+  if (!process.env.ADMIN_API_KEY || adminKey !== process.env.ADMIN_API_KEY) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
@@ -16,7 +16,24 @@ export default async function handler(req, res) {
   }
 
   try {
-    const title = String(req.headers["x-file-name"] || `video-${Date.now()}`).trim();
+    const chunks = [];
+    for await (const chunk of req) {
+      chunks.push(chunk);
+    }
+    const buffer = Buffer.concat(chunks);
+
+    if (!buffer.length) {
+      return res.status(400).json({ error: "Empty file" });
+    }
+
+    const rawName = String(req.headers["x-file-name"] || `video-${Date.now()}`);
+    let title = rawName;
+    try {
+      title = decodeURIComponent(rawName);
+    } catch {
+      title = rawName;
+    }
+    title = title.trim() || `video-${Date.now()}`;
 
     const createRes = await fetch(
       `https://video.bunnycdn.com/library/${libraryId}/videos`,
@@ -37,18 +54,10 @@ export default async function handler(req, res) {
       });
     }
 
-    const chunks = [];
-    for await (const chunk of req) {
-      chunks.push(chunk);
-    }
-    const buffer = Buffer.concat(chunks);
-
-    if (!buffer.length) {
-      return res.status(400).json({ error: "Empty file" });
-    }
+    const videoId = created.guid;
 
     const uploadRes = await fetch(
-      `https://video.bunnycdn.com/library/${libraryId}/videos/${created.guid}`,
+      `https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`,
       {
         method: "PUT",
         headers: {
@@ -63,14 +72,16 @@ export default async function handler(req, res) {
       const errText = await uploadRes.text().catch(() => "");
       return res.status(uploadRes.status).json({
         error: errText || "Bunny Stream upload failed",
+        bunny_video_id: videoId,
       });
     }
 
-    const videoId = created.guid;
     return res.status(200).json({
       id: videoId,
       bunny_video_id: videoId,
+      video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`,
       embed_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`,
+      poster_url: `https://vz-${libraryId}.b-cdn.net/${videoId}/thumbnail.jpg`,
       thumbnail_url: `https://vz-${libraryId}.b-cdn.net/${videoId}/thumbnail.jpg`,
     });
   } catch (err) {
