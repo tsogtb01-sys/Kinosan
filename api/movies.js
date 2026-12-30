@@ -16,7 +16,7 @@ export default async function handler(req, res) {
         Authorization: `Bearer ${serviceKey}`,
       },
     });
-    const data = await r.json();
+    const data = await r.json().catch(() => null);
     return res.status(r.status).json(data);
   }
 
@@ -26,6 +26,25 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
+    const rawBody =
+      typeof req.body === "string"
+        ? JSON.parse(req.body || "{}")
+        : (req.body || {});
+
+    const insertPayload = {
+      title: String(rawBody.title || "").trim(),
+      duration: String(rawBody.duration || "").trim(),
+      genre: String(rawBody.genre || "").trim(),
+      director: String(rawBody.director || "").trim(),
+      poster_url: String(rawBody.poster_url || rawBody.poster || "").trim(),
+      video_url: String(rawBody.video_url || rawBody.videoUrl || "").trim(),
+      file_name: String(rawBody.file_name || rawBody.fileName || "").trim(),
+    };
+
+    if (rawBody.bunny_video_id) {
+      insertPayload.bunny_video_id = String(rawBody.bunny_video_id).trim();
+    }
+
     const r = await fetch(baseUrl, {
       method: "POST",
       headers: {
@@ -34,9 +53,9 @@ export default async function handler(req, res) {
         "Content-Type": "application/json",
         Prefer: "return=representation",
       },
-      body: JSON.stringify(req.body),
+      body: JSON.stringify(insertPayload),
     });
-    const data = await r.json();
+    const data = await r.json().catch(() => null);
     return res.status(r.status).json(data);
   }
 
