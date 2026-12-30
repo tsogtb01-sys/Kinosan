@@ -1,3 +1,38 @@
+const DEFAULT_POSTER_OVERRIDES = {
+  // "3cedcb2d-9ad5-4d92-abf5-cd9721c93e9e": "https://example.com/poster.jpg",
+};
+
+function sanitizeUrl(raw) {
+  const value = String(raw || "").trim();
+  if (!value) return "";
+  if (/^https?:\/\//i.test(value) || value.startsWith("/")) {
+    return value;
+  }
+  return "";
+}
+
+function getPosterOverrides() {
+  const merged = { ...DEFAULT_POSTER_OVERRIDES };
+  const rawEnvJson = process.env.POSTER_OVERRIDES_JSON;
+  if (rawEnvJson) {
+    try {
+      const parsed = JSON.parse(rawEnvJson);
+      if (parsed && typeof parsed === "object") {
+        for (const [videoId, url] of Object.entries(parsed)) {
+          const cleanId = String(videoId || "").trim();
+          const cleanUrl = sanitizeUrl(url);
+          if (cleanId && cleanUrl) {
+            merged[cleanId] = cleanUrl;
+          }
+        }
+      }
+    } catch {
+      // Буруу JSON байвал алдаа унагахгүй
+    }
+  }
+  return merged;
+}
+
 export default async function handler(req, res) {
   const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID || "857768";
   const apiKey = process.env.BUNNY_STREAM_API_KEY;
@@ -8,6 +43,7 @@ export default async function handler(req, res) {
 
   const libraryBase = `https://video.bunnycdn.com/library/${libraryId}`;
   const bunnyBase = `${libraryBase}/videos`;
+  const posterOverrides = getPosterOverrides();
 
   const normalizeGenre = (name) => {
     const raw = String(name || "").trim();
@@ -41,9 +77,23 @@ export default async function handler(req, res) {
     return map;
   };
 
-  const mapVideo = (v, collectionMap) => {
+  const buildPosterUrl = (videoId, extraPosterUrl = "") => {
+    const encodedId = encodeURIComponent(videoId);
+    const customPoster = sanitizeUrl(extraPosterUrl || posterOverrides[videoId] || "");
+    if (!customPoster) {
+      return `/api/thumbnail?id=${encodedId}`;
+    }
+    if (customPoster.startsWith("/")) {
+      return customPoster;
+    }
+    return `/api/thumbnail?id=${encodedId}&poster=${encodeURIComponent(customPoster)}`;
+  };
+
+  const mapVideo = (v, collectionMap, extraPosterUrl = "") => {
     const colId = String(v?.collectionId || "").trim();
     const genre = (colId && collectionMap.get(colId)) || "Бусад";
+    const customPoster = sanitizeUrl(extraPosterUrl || posterOverrides[v.guid] || "");
+
     return {
       id: v.guid,
       bunny_video_id: v.guid,
@@ -53,7 +103,8 @@ export default async function handler(req, res) {
       genre,
       director: "",
       video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${v.guid}`,
-      poster_url: `/api/thumbnail?id=${encodeURIComponent(v.guid)}`,
+      custom_poster_url: customPoster,
+      poster_url: buildPosterUrl(v.guid, customPoster),
       status: v.status,
     };
   };
@@ -89,6 +140,7 @@ export default async function handler(req, res) {
     const title = String(body.title || "").trim();
     const existingVideoId = String(body.bunny_video_id || "").trim();
     const requestedGenre = String(body.genre || "").trim();
+    const requestedPosterUrl = sanitizeUrl(body.poster_url || body.posterUrl || "");
     const collectionMap = await fetchCollectionMap();
 
     if (existingVideoId) {
@@ -100,7 +152,7 @@ export default async function handler(req, res) {
       if (!checkRes.ok) {
         return res.status(checkRes.status).json(videoData);
       }
-      return res.status(200).json(mapVideo(videoData, collectionMap));
+      return res.status(200).json(mapVideo(videoData, collectionMap, requestedPosterUrl));
     }
 
     if (!title) {
@@ -147,7 +199,7 @@ export default async function handler(req, res) {
       return res.status(createRes.status).json(created);
     }
 
-    return res.status(201).json(mapVideo(created, collectionMap));
+    return res.status(201).json(mapVideo(created, collectionMap, requestedPosterUrl));
   }
 
   if (req.method === "DELETE") {
