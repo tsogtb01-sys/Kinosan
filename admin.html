@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex,nofollow" />
   <title>MNKINO</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='28'%3EMK%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.jsdelivr.net/npm/tus-js-client@latest/dist/tus.min.js"></script>
   <style>
     :root {
       --bg: #07090d;
@@ -200,7 +201,7 @@
 
     <section class="panel">
       <div class="panel-head">
-        <h2>Кино нэмэх (Автомат R2 Upload)</h2>
+        <h2>Кино нэмэх (Автомат Bunny Stream TUS Upload)</h2>
         <button type="button" class="danger" id="clearMoviesBtn">Бүх киног устгах</button>
       </div>
       <form id="movieForm" class="form-grid-movie">
@@ -215,9 +216,9 @@
         </select>
         <input id="mCustomGenre" type="text" placeholder="Шинэ жанрын нэр" hidden />
         <input id="mDirector" type="text" placeholder="Зохиогч" required />
-        <input id="mPosterUrl" type="url" placeholder="Постер URL (сонголтоор, файл сонговол автоматаар бөглөгдөнө)" class="span-2" />
+        <input id="mPosterUrl" type="url" placeholder="Постер URL (сонголтоор)" class="span-2" />
         <label class="file-field">
-          <span>Постер зураг (файл → R2)</span>
+          <span>Постер зураг (зөвхөн урьдчилан харах)</span>
           <input id="mPosterFile" type="file" accept="image/*" />
         </label>
         <div class="poster-preview-row">
@@ -226,7 +227,7 @@
         </div>
         <input id="mUrl" type="url" placeholder="Видео URL (сонголтоор, файл сонговол автоматаар бөглөгдөнө)" class="span-2" />
         <label class="file-field">
-          <span>Видео файл (→ R2)</span>
+          <span>Видео файл (→ Bunny Stream)</span>
           <input id="mFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" />
         </label>
         <button type="submit" id="movieSubmitBtn" class="accent">Оруулах</button>
@@ -266,7 +267,7 @@
     const DAY_MS = 24 * 60 * 60 * 1000;
 
     const MOVIES_API = "/api/movies";
-    const UPLOAD_API = "/api/upload";
+    const CREATE_UPLOAD_API = "/api/create-upload";
     const ADMIN_API_KEY_STORAGE = "mnkino_admin_api_key";
 
     let toastTimer = null;
@@ -306,38 +307,58 @@
       return key;
     }
 
-    async function apiUploadFile(file, folder) {
+    async function apiUploadVideoTus(file, title, onProgress) {
+      if (typeof tus === "undefined" || !tus.Upload) {
+        throw new Error("tus-js-client ачаалагдсангүй.");
+      }
       const adminKey = getAdminApiKey();
       if (!adminKey) throw new Error("ADMIN_API_KEY оруулаагүй байна.");
-      const rawName = file.name || "upload.bin";
-      const extMatch = rawName.match(/\.[a-zA-Z0-9]+$/);
-      const ext = extMatch ? extMatch[0].toLowerCase() : "";
-      const asciiBase = rawName
-        .replace(/\.[^.]+$/, "")
-        .replace(/[^\x20-\x7E]/g, "")
-        .replace(/[^a-zA-Z0-9_-]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-      const safeFileName = `${asciiBase || folder || "file"}${ext}`;
 
-      const res = await fetch(UPLOAD_API, {
+      const initRes = await fetch(CREATE_UPLOAD_API, {
         method: "POST",
         headers: {
+          "Content-Type": "application/json",
           "x-admin-key": adminKey,
-          "x-file-name": safeFileName,
-          "x-folder": sanitizeAscii(folder) || "media",
-          "content-type": sanitizeAscii(file.type) || "application/octet-stream",
         },
-        body: file,
+        body: JSON.stringify({ title }),
       });
-      if (res.status === 401) {
+      if (initRes.status === 401) {
         sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
         throw new Error("ADMIN_API_KEY буруу байна.");
       }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || `Upload алдаа (${res.status})`);
+      const creds = await initRes.json().catch(() => ({}));
+      if (!initRes.ok || !creds.videoId) {
+        throw new Error(creds.error || `Create upload алдаа (${initRes.status})`);
       }
-      return data.url;
+
+      await new Promise((resolve, reject) => {
+        const upload = new tus.Upload(file, {
+          endpoint: "https://video.bunnycdn.com/tusupload",
+          retryDelays: [0, 3000, 5000, 10000, 20000],
+          headers: {
+            AuthorizationSignature: creds.signature,
+            AuthorizationExpire: String(creds.expirationTime),
+            VideoId: creds.videoId,
+            LibraryId: String(creds.libraryId),
+          },
+          metadata: {
+            filetype: file.type || "video/mp4",
+            title,
+          },
+          onError: reject,
+          onProgress: (uploaded, total) => {
+            if (onProgress && total) onProgress(Math.round((uploaded / total) * 100));
+          },
+          onSuccess: resolve,
+        });
+        upload.start();
+      });
+
+      return {
+        videoId: creds.videoId,
+        libraryId: creds.libraryId,
+        embedUrl: `https://iframe.mediadelivery.net/embed/${creds.libraryId}/${creds.videoId}`,
+      };
     }
 
     async function apiListMovies() {
@@ -563,7 +584,7 @@
             const fileName = m.file_name || m.fileName || "";
             const mediaId = m.media_id || m.mediaId || "";
             const poster = m.poster_url || m.poster || "";
-            const srcLabel = videoUrl ? "R2 / URL" : (fileName || "—");
+            const srcLabel = m.bunny_video_id ? "Bunny Stream" : (videoUrl ? "URL" : (fileName || "—"));
             const canPlay = Boolean(videoUrl || mediaId);
             const posterCell = poster
               ? `<img class="thumb-poster" src="${escAttr(poster)}" alt="${escAttr(m.title || "")}" />`
@@ -663,24 +684,33 @@
     document.getElementById("movieForm").addEventListener("submit", async e => {
       e.preventDefault();
       const submitBtn = document.getElementById("movieSubmitBtn");
+      const origLabel = submitBtn.textContent;
       submitBtn.disabled = true;
       try {
-        let posterUrl = mPosterUrl.value.trim();
+        const title = document.getElementById("mTitle").value.trim();
+        const posterUrl = mPosterUrl.value.trim();
         let videoUrl = mUrl.value.trim();
-        const posterFile = mPosterFile.files?.[0];
+        let bunnyVideoId = "";
         const videoFile = mFile.files?.[0];
 
-        if (posterFile) posterUrl = await apiUploadFile(posterFile, "posters");
-        if (videoFile) videoUrl = await apiUploadFile(videoFile, "videos");
+        if (videoFile) {
+          const bunny = await apiUploadVideoTus(videoFile, title, pct => {
+            submitBtn.textContent = `Bunny ${pct}%`;
+          });
+          bunnyVideoId = bunny.videoId;
+          videoUrl = bunny.embedUrl;
+        }
 
+        submitBtn.textContent = "Хадгалж байна...";
         const genre = mGenreSelect.value === "__custom" ? mCustomGenre.value.trim() : mGenreSelect.value;
         const payload = {
-          title: document.getElementById("mTitle").value.trim(),
+          title,
           duration: document.getElementById("mDuration").value.trim(),
           genre,
           director: document.getElementById("mDirector").value.trim(),
           poster_url: posterUrl,
           video_url: videoUrl,
+          bunny_video_id: bunnyVideoId || undefined,
           file_name: videoFile?.name || "",
         };
 
@@ -702,6 +732,7 @@
         showToast(err.message || "Кино нэмэхэд алдаа гарлаа.");
       } finally {
         submitBtn.disabled = false;
+        submitBtn.textContent = origLabel;
       }
     });
 
