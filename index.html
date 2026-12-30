@@ -237,6 +237,17 @@
     };
     const FALLBACK_GRADIENT = "linear-gradient(155deg, #262b3d, #171b28 55%, #0c0f17)";
 
+    const GENRE_MAP = {
+      drama: "Drama",
+      "драм": "Drama",
+      action: "Action",
+      "тулаант": "Action",
+      comedy: "Comedy",
+      "инээдмийн": "Comedy",
+      thriller: "Thriller",
+      "триллер": "Thriller"
+    };
+
     if (!localStorage.getItem(CLEANED_KEY)) {
       localStorage.removeItem(MOVIES_KEY);
       localStorage.setItem(CLEANED_KEY, "1");
@@ -253,8 +264,26 @@
     const getMovies = () => (Array.isArray(cachedMovies) ? cachedMovies.filter(m => m && m.title) : []);
     const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
     const saveSession = () => { try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {} };
-    const normalizeGenre = g => String(g || "").trim() || "Бусад";
     const escapeAttr = s => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+    function normalizeGenres(movieOrInput) {
+      const raw = (movieOrInput && typeof movieOrInput === "object" && !Array.isArray(movieOrInput))
+        ? (Array.isArray(movieOrInput.genres) && movieOrInput.genres.length ? movieOrInput.genres : movieOrInput.genre)
+        : movieOrInput;
+      const list = Array.isArray(raw) ? raw : [raw];
+      const normalized = [...new Set(
+        list
+          .flatMap(v => String(v || "").split(","))
+          .map(v => v.trim())
+          .filter(Boolean)
+          .map(v => GENRE_MAP[v.toLowerCase()] || v)
+      )];
+      return normalized.length ? normalized : ["Бусад"];
+    }
+
+    function normalizeGenre(movieOrInput) {
+      return normalizeGenres(movieOrInput)[0] || "Бусад";
+    }
 
     function isSafeMediaUrl(url) {
       try {
@@ -295,9 +324,10 @@
     function getGenresFromMovies(movies) {
       const seen = new Map();
       for (const m of movies) {
-        const g = normalizeGenre(m.genre);
-        const key = g.toLowerCase();
-        if (!seen.has(key)) seen.set(key, g);
+        for (const g of normalizeGenres(m)) {
+          const key = g.toLowerCase();
+          if (!seen.has(key)) seen.set(key, g);
+        }
       }
       return Array.from(seen.values());
     }
@@ -342,7 +372,7 @@
       if (!movies.length) { collage.innerHTML = ""; return; }
       collage.innerHTML = Array.from({ length: 18 }, (_, i) => {
         const m = movies[i % movies.length];
-        const g = normalizeGenre(m.genre);
+        const g = normalizeGenre(m);
         const gradient = GRADIENTS[g] || FALLBACK_GRADIENT;
         const src = getPosterUrl(m);
         const bg = src ? `${gradient}` : gradient;
@@ -373,7 +403,7 @@
 
       const html = genresToShow.map(genre => {
         const matches = allMovies.filter(m =>
-          normalizeGenre(m.genre).toLowerCase() === genre.toLowerCase() &&
+          normalizeGenres(m).some(g => g.toLowerCase() === genre.toLowerCase()) &&
           (!q || m.title.toLowerCase().includes(q))
         );
         if (!matches.length) return "";
