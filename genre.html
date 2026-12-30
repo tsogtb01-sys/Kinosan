@@ -378,6 +378,16 @@
       Comedy: "linear-gradient(155deg, #7c4a12, #2b2136 55%, #0c0f17)",
       Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)"
     };
+    const GENRE_MAP = {
+      drama: "Drama",
+      "драм": "Drama",
+      action: "Action",
+      "тулаант": "Action",
+      comedy: "Comedy",
+      "инээдмийн": "Comedy",
+      thriller: "Thriller",
+      "триллер": "Thriller"
+    };
     const SESSION_KEY = "kinosan_member_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
 
@@ -386,6 +396,21 @@
     }
     let session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
     let toastTimer = null;
+
+    function normalizeGenres(movieOrInput) {
+      const raw = (movieOrInput && typeof movieOrInput === "object" && !Array.isArray(movieOrInput))
+        ? (Array.isArray(movieOrInput.genres) && movieOrInput.genres.length ? movieOrInput.genres : movieOrInput.genre)
+        : movieOrInput;
+      const list = Array.isArray(raw) ? raw : [raw];
+      const normalized = [...new Set(
+        list
+          .flatMap(v => String(v || "").split(","))
+          .map(v => v.trim())
+          .filter(Boolean)
+          .map(v => GENRE_MAP[v.toLowerCase()] || v)
+      )];
+      return normalized.length ? normalized : ["Drama"];
+    }
 
     const getMovies = () => { const s = safeReadJSON(MOVIES_KEY, null); return Array.isArray(s) && s.length ? s : DEFAULT_MOVIES; };
     const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
@@ -439,9 +464,29 @@
       const movies = getMovies();
       document.getElementById("collage").innerHTML = Array.from({ length: 18 }, (_, i) => {
         const m = movies[i % movies.length];
-        const g = m.genre || "Drama";
+        const g = normalizeGenres(m)[0] || "Drama";
         return `<div class="tile" style="background:${GRADIENTS[g] || GRADIENTS.Drama}"><span>${escapeAttr(g)}</span><strong>${escapeAttr(m.title)}</strong></div>`;
       }).join("");
+    }
+
+    function getGenreList(movies) {
+      const map = new Map();
+      for (const g of GENRES) map.set(g.toLowerCase(), g);
+      for (const m of movies) {
+        for (const g of normalizeGenres(m)) {
+          if (!map.has(g.toLowerCase())) map.set(g.toLowerCase(), g);
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    function syncGenreSelect(genres) {
+      const select = document.getElementById("genreSelect");
+      const current = select.value;
+      select.innerHTML = `<option value="all">Бүх төрөл</option>` + genres.map(g =>
+        `<option value="${escapeAttr(g)}">${g}</option>`
+      ).join("");
+      select.value = (current === "all" || genres.some(g => g.toLowerCase() === current.toLowerCase())) ? current : "all";
     }
 
     function renderGenreRows() {
@@ -449,10 +494,17 @@
       const selectedGenre = document.getElementById("genreSelect").value;
       const active = hasAccess();
       const allMovies = getMovies();
-      const genresToShow = selectedGenre === "all" ? GENRES : [selectedGenre];
+      const allGenres = getGenreList(allMovies);
+      syncGenreSelect(allGenres);
+      const genresToShow = selectedGenre === "all"
+        ? allGenres
+        : allGenres.filter(g => g.toLowerCase() === selectedGenre.toLowerCase());
 
       const html = genresToShow.map(genre => {
-        const matches = allMovies.filter(m => m.genre === genre && (!q || m.title.toLowerCase().includes(q)));
+        const matches = allMovies.filter(m =>
+          normalizeGenres(m).some(g => g.toLowerCase() === genre.toLowerCase()) &&
+          (!q || m.title.toLowerCase().includes(q))
+        );
         if (!matches.length) return "";
         const gradient = GRADIENTS[genre] || GRADIENTS.Drama;
         return `
