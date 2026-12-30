@@ -1,3 +1,5 @@
+let cachedCdnHost = "";
+
 export default async function handler(req, res) {
   const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID || "857768";
   const apiKey = process.env.BUNNY_STREAM_API_KEY;
@@ -20,6 +22,37 @@ export default async function handler(req, res) {
     return raw;
   };
 
+  const resolveCdnHost = async () => {
+    if (process.env.BUNNY_CDN_HOSTNAME) {
+      return process.env.BUNNY_CDN_HOSTNAME.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    }
+    if (cachedCdnHost) return cachedCdnHost;
+
+    try {
+      const r = await fetch(libraryBase, {
+        headers: { AccessKey: apiKey },
+      });
+      if (r.ok) {
+        const info = await r.json().catch(() => ({}));
+        const host =
+          info?.PullZoneHostname ||
+          info?.pullZoneHostname ||
+          info?.CdnHostname ||
+          info?.cdnHostname ||
+          (Array.isArray(info?.Hostnames) && info.Hostnames[0]) ||
+          "";
+        if (typeof host === "string" && host.trim()) {
+          cachedCdnHost = host.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+          return cachedCdnHost;
+        }
+      }
+    } catch {
+      // Fallback доор ажиллана
+    }
+
+    return `vz-${libraryId}.b-cdn.net`;
+  };
+
   const fetchCollectionMap = async () => {
     const map = new Map();
     try {
@@ -36,33 +69,15 @@ export default async function handler(req, res) {
         }
       }
     } catch {
-      // Collection татахад алдаа гарвал хоосон map буцаана
+      // Collection байхгүй үед хоосон map буцаана
     }
     return map;
   };
 
-  const resolveCollectionIdByGenre = async (genreInput) => {
-    const target = normalizeGenre(genreInput);
-    if (!genreInput || target === "Бусад") return null;
-    try {
-      const r = await fetch(`${libraryBase}/collections?page=1&itemsPerPage=100`, {
-        headers: { AccessKey: apiKey },
-      });
-      if (!r.ok) return null;
-      const data = await r.json().catch(() => ({}));
-      const items = Array.isArray(data.items) ? data.items : [];
-      const found = items.find(
-        (col) => normalizeGenre(col?.name).toLowerCase() === target.toLowerCase()
-      );
-      return found?.guid || found?.id || null;
-    } catch {
-      return null;
-    }
-  };
-
-  const mapVideo = (v, collectionMap = new Map()) => {
+  const mapVideo = (v, collectionMap, cdnHost) => {
     const colId = String(v?.collectionId || "").trim();
     const genre = (colId && collectionMap.get(colId)) || "Бусад";
+    const thumb = String(v?.thumbnailFileName || "thumbnail.jpg").trim();
     return {
       id: v.guid,
       bunny_video_id: v.guid,
@@ -72,17 +87,18 @@ export default async function handler(req, res) {
       genre,
       director: "",
       video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${v.guid}`,
-      poster_url: `https://vz-${libraryId}.b-cdn.net/${v.guid}/thumbnail.jpg`,
+      poster_url: `https://${cdnHost}/${v.guid}/${thumb}`,
       status: v.status,
     };
   };
 
   if (req.method === "GET") {
-    const [r, collectionMap] = await Promise.all([
+    const [r, collectionMap, cdnHost] = await Promise.all([
       fetch(`${bunnyBase}?page=1&itemsPerPage=100`, {
         headers: { AccessKey: apiKey },
       }),
       fetchCollectionMap(),
+      resolveCdnHost(),
     ]);
 
     const data = await r.json().catch(() => ({}));
@@ -91,7 +107,7 @@ export default async function handler(req, res) {
     }
 
     const items = Array.isArray(data.items) ? data.items : [];
-    return res.status(200).json(items.map((v) => mapVideo(v, collectionMap)));
+    return res.status(200).json(items.map((v) => mapVideo(v, collectionMap, cdnHost)));
   }
 
   const adminKey = req.headers["x-admin-key"];
@@ -108,7 +124,10 @@ export default async function handler(req, res) {
     const title = String(body.title || "").trim();
     const existingVideoId = String(body.bunny_video_id || "").trim();
     const requestedGenre = String(body.genre || "").trim();
-    const collectionMap = await fetchCollectionMap();
+    const [collectionMap, cdnHost] = await Promise.all([
+      fetchCollectionMap(),
+      resolveCdnHost(),
+    ]);
 
     if (existingVideoId) {
       const checkRes = await fetch(
@@ -119,19 +138,39 @@ export default async function handler(req, res) {
       if (!checkRes.ok) {
         return res.status(checkRes.status).json(videoData);
       }
-      return res.status(200).json(mapVideo(videoData, collectionMap));
+      return res.status(200).json(mapVideo(videoData, collectionMap, cdnHost));
     }
 
     if (!title) {
       return res.status(400).json({ error: "title is required" });
     }
 
-    const collectionId =
-      String(body.collection_id || body.collectionId || "").trim() ||
-      (await resolveCollectionIdByGenre(requestedGenre));
+    let collectionId = String(body.collection_id || body.collectionId || "").trim();
+    if (!collectionId && requestedGenre && normalizeGenre(requestedGenre) !== "Бусад") {
+      const target = normalizeGenre(requestedGenre).toLowerCase();
+      const colsRes = await fetch(`${libraryBase}/collections?page=1&itemsPerPage=100`, {
+        headers: { AccessKey: apiKey },
+      });
+      const colsData = await colsRes.json().catch(() => ({}));
+      const cols = Array.isArray(colsData.items) ? colsData.items : [];
+      const matched = cols.find((c) => normalizeGenre(c?.name).toLowerCase() === target);
+      if (matched?.guid) {
+        collectionId = matched.guid;
+      } else {
+        const createColRes = await fetch(`${libraryBase}/collections`, {
+          method: "POST",
+          headers: { AccessKey: apiKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ name: normalizeGenre(requestedGenre) }),
+        });
+        const createdCol = await createColRes.json().catch(() => ({}));
+        if (createColRes.ok && createdCol?.guid) {
+          collectionId = createdCol.guid;
+          collectionMap.set(createdCol.guid, normalizeGenre(requestedGenre));
+        }
+      }
+    }
 
     const payload = collectionId ? { title, collectionId } : { title };
-
     const createRes = await fetch(bunnyBase, {
       method: "POST",
       headers: {
@@ -146,7 +185,7 @@ export default async function handler(req, res) {
       return res.status(createRes.status).json(created);
     }
 
-    return res.status(201).json(mapVideo(created, collectionMap));
+    return res.status(201).json(mapVideo(created, collectionMap, cdnHost));
   }
 
   if (req.method === "DELETE") {
