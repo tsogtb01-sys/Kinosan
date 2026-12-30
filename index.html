@@ -15,7 +15,7 @@
       --accent: #e50914;
       --border: rgba(255, 255, 255, 0.11);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     html { scroll-behavior: smooth; }
     body {
@@ -114,11 +114,6 @@
     .movie-body button { padding: 7px 10px; font-size: 0.82rem; }
 
     .empty-catalog { border: 1px dashed var(--border); border-radius: 18px; padding: 40px 24px; text-align: center; color: var(--muted); background: rgba(255, 255, 255, 0.02); }
-
-    .watch-backdrop { position: fixed; inset: 0; z-index: 95; background: rgba(0, 0, 0, 0.86); backdrop-filter: blur(8px); display: grid; place-items: center; padding: 14px; }
-    .watch-modal { width: min(980px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px; display: grid; gap: 12px; }
-    .watch-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .watch-video { width: 100%; max-height: 75dvh; border-radius: 12px; background: #000; }
 
     .toast { position: fixed; bottom: 22px; right: 22px; z-index: 100; background: var(--card); border: 1px solid rgba(229, 9, 20, 0.5); padding: 12px 16px; border-radius: 12px; font-size: 0.9rem; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
   </style>
@@ -222,15 +217,6 @@
     </section>
   </main>
 
-  <div id="watchBackdrop" class="watch-backdrop" hidden>
-    <div class="watch-modal">
-      <div class="watch-head">
-        <strong id="watchTitle">Кино</strong>
-        <button type="button" id="closeWatchBtn">Хаах</button>
-      </div>
-      <video id="watchVideo" class="watch-video" controls playsinline preload="metadata"></video>
-    </div>
-  </div>
   <div id="toast" class="toast" hidden></div>
 
   <script>
@@ -239,8 +225,6 @@
     const SESSION_KEY = "kinosan_member_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const CLEANED_KEY = "kinosan_legacy_cleaned_v1";
-    const DB_NAME = "kinosan_media_db";
-    const STORE_NAME = "videos";
     const GRADIENTS = {
       Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
       Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
@@ -260,11 +244,9 @@
     let session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
     let cachedMovies = safeReadJSON(MOVIES_KEY, []);
     let toastTimer = null;
-    let watchObjectUrl = null;
 
     const getPosterUrl = m => m?.poster_url || m?.posterUrl || m?.poster || "";
-    const getVideoUrl = m => m?.video_url || m?.videoUrl || m?.video || "";
-    const getMediaId = m => m?.media_id || m?.mediaId || "";
+    const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
     const getMovies = () => (Array.isArray(cachedMovies) ? cachedMovies.filter(m => m && m.title) : []);
     const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
     const saveSession = () => { try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {} };
@@ -319,65 +301,17 @@
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
     }
 
-    function openMediaDB() {
-      return new Promise((resolve, reject) => {
-        if (!("indexedDB" in window)) return reject(new Error("no_idb"));
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME); };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function getVideoBlob(mediaId) {
-      try {
-        const db = await openMediaDB();
-        return await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, "readonly");
-          const req = tx.objectStore(STORE_NAME).get(mediaId);
-          req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => reject(req.error);
-        });
-      } catch {
-        return null;
-      }
-    }
-
-    async function openWatchModal(title) {
-      const movie = getMovies().find(m => m.title === title);
-      const video = document.getElementById("watchVideo");
-      const backdrop = document.getElementById("watchBackdrop");
-      if (!movie) { showToast("Кино олдсонгүй."); return; }
-
-      if (watchObjectUrl) { URL.revokeObjectURL(watchObjectUrl); watchObjectUrl = null; }
-
-      const videoUrl = getVideoUrl(movie);
-      const mediaId = getMediaId(movie);
-
-      if (videoUrl && isSafeMediaUrl(videoUrl)) {
-        video.src = videoUrl;
-      } else if (mediaId) {
-        const blob = await getVideoBlob(mediaId);
-        if (!blob) { showToast("Энэ төхөөрөмж дээр видео файл алга байна."); return; }
-        watchObjectUrl = URL.createObjectURL(blob);
-        video.src = watchObjectUrl;
-      } else {
-        showToast("Видео холбоос оруулаагүй байна.");
+    function openWatchPage(movie) {
+      const videoId = getVideoId(movie);
+      if (!videoId) {
+        showToast("Киноны видео ID олдсонгүй.");
         return;
       }
-
-      document.getElementById("watchTitle").textContent = movie.title;
-      backdrop.hidden = false;
-      video.play().catch(() => {});
-    }
-
-    function closeWatchModal() {
-      const video = document.getElementById("watchVideo");
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-      if (watchObjectUrl) { URL.revokeObjectURL(watchObjectUrl); watchObjectUrl = null; }
-      document.getElementById("watchBackdrop").hidden = true;
+      const params = new URLSearchParams({
+        id: videoId,
+        title: movie.title || ""
+      });
+      window.location.href = `watch.html?${params.toString()}`;
     }
 
     function buildCollage() {
@@ -436,7 +370,7 @@
                   </div>
                   <div class="movie-body">
                     <div class="movie-meta"><span>${m.year || ""}</span><span>${m.duration || ""}</span></div>
-                    <button class="${active ? "primary" : ""}" data-watch="${escapeAttr(m.title)}">${active ? "Үзэх" : "Эрх авах"}</button>
+                    <button class="${active ? "primary" : ""}" data-watch-id="${escapeAttr(getVideoId(m))}" data-watch-title="${escapeAttr(m.title)}">${active ? "Үзэх" : "Эрх авах"}</button>
                   </div>
                 </article>
               `).join("")}
@@ -514,23 +448,18 @@
     document.getElementById("logoutBtn").addEventListener("click", () => { session = { contact: null, name: null, expiresAt: 0 }; saveSession(); render(); showToast("Системээс гарлаа."); });
     document.getElementById("searchInput").addEventListener("input", renderGenreRows);
     document.getElementById("genreSelect").addEventListener("change", renderGenreRows);
-    document.getElementById("genreRows").addEventListener("click", async e => {
-      const btn = e.target.closest("[data-watch]");
+    document.getElementById("genreRows").addEventListener("click", e => {
+      const btn = e.target.closest("[data-watch-title]");
       if (!btn) return;
-      const title = btn.dataset.watch;
       if (hasAccess()) {
-        await openWatchModal(title);
+        const title = btn.dataset.watchTitle || "";
+        const id = btn.dataset.watchId || "";
+        const movie = getMovies().find(m => m.title === title) || { id, title };
+        openWatchPage(movie);
       } else {
         showToast("Багц сонгох хуудас руу шилжиж байна...");
         window.location.href = "plans.html";
       }
-    });
-    document.getElementById("closeWatchBtn").addEventListener("click", closeWatchModal);
-    document.getElementById("watchBackdrop").addEventListener("click", e => {
-      if (e.target.id === "watchBackdrop") closeWatchModal();
-    });
-    document.getElementById("watchVideo").addEventListener("error", () => {
-      showToast("Энэ видеог одоогийн холбоос эсвэл төхөөрөмж дээр тоглуулж чадсангүй.");
     });
 
     window.addEventListener("storage", e => {
