@@ -1,5 +1,3 @@
-let cachedCdnHost = "";
-
 export default async function handler(req, res) {
   const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID || "857768";
   const apiKey = process.env.BUNNY_STREAM_API_KEY;
@@ -20,37 +18,6 @@ export default async function handler(req, res) {
     if (lower === "comedy" || lower === "инээд") return "Comedy";
     if (lower === "thriller" || lower === "аймшиг") return "Thriller";
     return raw;
-  };
-
-  const resolveCdnHost = async () => {
-    if (process.env.BUNNY_CDN_HOSTNAME) {
-      return process.env.BUNNY_CDN_HOSTNAME.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-    }
-    if (cachedCdnHost) return cachedCdnHost;
-
-    try {
-      const r = await fetch(libraryBase, {
-        headers: { AccessKey: apiKey },
-      });
-      if (r.ok) {
-        const info = await r.json().catch(() => ({}));
-        const host =
-          info?.PullZoneHostname ||
-          info?.pullZoneHostname ||
-          info?.CdnHostname ||
-          info?.cdnHostname ||
-          (Array.isArray(info?.Hostnames) && info.Hostnames[0]) ||
-          "";
-        if (typeof host === "string" && host.trim()) {
-          cachedCdnHost = host.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
-          return cachedCdnHost;
-        }
-      }
-    } catch {
-      // Fallback доор ажиллана
-    }
-
-    return `vz-${libraryId}.b-cdn.net`;
   };
 
   const fetchCollectionMap = async () => {
@@ -74,10 +41,9 @@ export default async function handler(req, res) {
     return map;
   };
 
-  const mapVideo = (v, collectionMap, cdnHost) => {
+  const mapVideo = (v, collectionMap) => {
     const colId = String(v?.collectionId || "").trim();
     const genre = (colId && collectionMap.get(colId)) || "Бусад";
-    const thumb = String(v?.thumbnailFileName || "thumbnail.jpg").trim();
     return {
       id: v.guid,
       bunny_video_id: v.guid,
@@ -87,18 +53,17 @@ export default async function handler(req, res) {
       genre,
       director: "",
       video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${v.guid}`,
-      poster_url: `https://${cdnHost}/${v.guid}/${thumb}`,
+      poster_url: `/api/thumbnail?id=${encodeURIComponent(v.guid)}`,
       status: v.status,
     };
   };
 
   if (req.method === "GET") {
-    const [r, collectionMap, cdnHost] = await Promise.all([
+    const [r, collectionMap] = await Promise.all([
       fetch(`${bunnyBase}?page=1&itemsPerPage=100`, {
         headers: { AccessKey: apiKey },
       }),
       fetchCollectionMap(),
-      resolveCdnHost(),
     ]);
 
     const data = await r.json().catch(() => ({}));
@@ -107,7 +72,7 @@ export default async function handler(req, res) {
     }
 
     const items = Array.isArray(data.items) ? data.items : [];
-    return res.status(200).json(items.map((v) => mapVideo(v, collectionMap, cdnHost)));
+    return res.status(200).json(items.map((v) => mapVideo(v, collectionMap)));
   }
 
   const adminKey = req.headers["x-admin-key"];
@@ -124,10 +89,7 @@ export default async function handler(req, res) {
     const title = String(body.title || "").trim();
     const existingVideoId = String(body.bunny_video_id || "").trim();
     const requestedGenre = String(body.genre || "").trim();
-    const [collectionMap, cdnHost] = await Promise.all([
-      fetchCollectionMap(),
-      resolveCdnHost(),
-    ]);
+    const collectionMap = await fetchCollectionMap();
 
     if (existingVideoId) {
       const checkRes = await fetch(
@@ -138,7 +100,7 @@ export default async function handler(req, res) {
       if (!checkRes.ok) {
         return res.status(checkRes.status).json(videoData);
       }
-      return res.status(200).json(mapVideo(videoData, collectionMap, cdnHost));
+      return res.status(200).json(mapVideo(videoData, collectionMap));
     }
 
     if (!title) {
@@ -185,7 +147,7 @@ export default async function handler(req, res) {
       return res.status(createRes.status).json(created);
     }
 
-    return res.status(201).json(mapVideo(created, collectionMap, cdnHost));
+    return res.status(201).json(mapVideo(created, collectionMap));
   }
 
   if (req.method === "DELETE") {
