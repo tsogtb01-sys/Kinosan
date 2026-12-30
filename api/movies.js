@@ -1,74 +1,96 @@
 export default async function handler(req, res) {
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const adminKey = process.env.ADMIN_API_KEY;
+  const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID || "857768";
+  const apiKey = process.env.BUNNY_STREAM_API_KEY;
 
-  if (!supabaseUrl || !serviceKey) {
-    return res.status(500).json({ error: "Missing Supabase env vars" });
+  if (!apiKey) {
+    return res.status(500).json({ error: "Missing BUNNY_STREAM_API_KEY" });
   }
 
-  const baseUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/movies`;
+  const bunnyBase = `https://video.bunnycdn.com/library/${libraryId}/videos`;
+
+  const mapVideo = (v) => ({
+    id: v.guid,
+    bunny_video_id: v.guid,
+    title: v.title || "",
+    duration: v.length ? `${Math.round(v.length / 60)} мин` : "",
+    genre: "",
+    director: "",
+    video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${v.guid}`,
+    poster_url: `https://vz-${libraryId}.b-cdn.net/${v.guid}/thumbnail.jpg`,
+    status: v.status,
+  });
 
   if (req.method === "GET") {
-    const r = await fetch(`${baseUrl}?select=*`, {
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-      },
+    const r = await fetch(`${bunnyBase}?page=1&itemsPerPage=100`, {
+      headers: { AccessKey: apiKey },
     });
-    const data = await r.json().catch(() => null);
-    return res.status(r.status).json(data);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      return res.status(r.status).json(data);
+    }
+
+    const items = Array.isArray(data.items) ? data.items : [];
+    return res.status(200).json(items.map(mapVideo));
   }
 
-  const providedKey = req.headers["x-admin-key"];
-  if (!adminKey || providedKey !== adminKey) {
+  const adminKey = req.headers["x-admin-key"];
+  if (!process.env.ADMIN_API_KEY || adminKey !== process.env.ADMIN_API_KEY) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
   if (req.method === "POST") {
-    const rawBody =
+    const body =
       typeof req.body === "string"
         ? JSON.parse(req.body || "{}")
         : (req.body || {});
 
-    const insertPayload = {
-      title: String(rawBody.title || "").trim(),
-      duration: String(rawBody.duration || "").trim(),
-      genre: String(rawBody.genre || "").trim(),
-      director: String(rawBody.director || "").trim(),
-      poster_url: String(rawBody.poster_url || rawBody.poster || "").trim(),
-      video_url: String(rawBody.video_url || rawBody.videoUrl || "").trim(),
-      file_name: String(rawBody.file_name || rawBody.fileName || "").trim(),
-    };
+    const title = String(body.title || "").trim();
+    const existingVideoId = String(body.bunny_video_id || "").trim();
 
-    if (rawBody.bunny_video_id) {
-      insertPayload.bunny_video_id = String(rawBody.bunny_video_id).trim();
+    if (existingVideoId) {
+      const checkRes = await fetch(
+        `${bunnyBase}/${encodeURIComponent(existingVideoId)}`,
+        { headers: { AccessKey: apiKey } }
+      );
+      const videoData = await checkRes.json().catch(() => ({}));
+      if (!checkRes.ok) {
+        return res.status(checkRes.status).json(videoData);
+      }
+      return res.status(200).json(mapVideo(videoData));
     }
 
-    const r = await fetch(baseUrl, {
+    if (!title) {
+      return res.status(400).json({ error: "title is required" });
+    }
+
+    const createRes = await fetch(bunnyBase, {
       method: "POST",
       headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+        AccessKey: apiKey,
         "Content-Type": "application/json",
-        Prefer: "return=representation",
       },
-      body: JSON.stringify(insertPayload),
+      body: JSON.stringify({ title }),
     });
-    const data = await r.json().catch(() => null);
-    return res.status(r.status).json(data);
+
+    const created = await createRes.json().catch(() => ({}));
+    if (!createRes.ok) {
+      return res.status(createRes.status).json(created);
+    }
+
+    return res.status(201).json(mapVideo(created));
   }
 
   if (req.method === "DELETE") {
-    const id = req.query.id;
-    const r = await fetch(`${baseUrl}?id=eq.${encodeURIComponent(id)}`, {
+    const id = String(req.query?.id || "").trim();
+    if (!id) {
+      return res.status(400).json({ error: "id is required" });
+    }
+
+    const delRes = await fetch(`${bunnyBase}/${encodeURIComponent(id)}`, {
       method: "DELETE",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-      },
+      headers: { AccessKey: apiKey },
     });
-    return res.status(r.status).end();
+    return res.status(delRes.status).end();
   }
 
   return res.status(405).json({ error: "Method not allowed" });
