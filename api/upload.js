@@ -1,23 +1,3 @@
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
-
-const s3 = new S3Client({
-  region: "auto",
-  endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-  credentials: {
-    accessKeyId: process.env.R2_ACCESS_KEY_ID,
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
-  },
-});
-
-function sanitizeFileName(name = "file") {
-  const clean = name
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-  return clean || "file";
-}
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -28,10 +8,34 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
+  const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID || "857768";
+  const apiKey = process.env.BUNNY_STREAM_API_KEY;
+
+  if (!apiKey) {
+    return res.status(500).json({ error: "Missing BUNNY_STREAM_API_KEY" });
+  }
+
   try {
-    const contentType = req.headers["content-type"] || "";
-    const fileNameHeader = req.headers["x-file-name"] || "upload.bin";
-    const folder = req.headers["x-folder"] === "posters" ? "posters" : "videos";
+    const title = String(req.headers["x-file-name"] || `video-${Date.now()}`).trim();
+
+    const createRes = await fetch(
+      `https://video.bunnycdn.com/library/${libraryId}/videos`,
+      {
+        method: "POST",
+        headers: {
+          AccessKey: apiKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ title }),
+      }
+    );
+
+    const created = await createRes.json().catch(() => ({}));
+    if (!createRes.ok || !created?.guid) {
+      return res.status(createRes.status || 500).json({
+        error: created?.message || "Failed to create Bunny Stream video",
+      });
+    }
 
     const chunks = [];
     for await (const chunk of req) {
@@ -43,24 +47,34 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Empty file" });
     }
 
-    const key = `${folder}/${Date.now()}-${sanitizeFileName(fileNameHeader)}`;
-    const baseUrl = (process.env.R2_PUBLIC_BASE_URL || "").replace(/\/$/, "");
-
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: process.env.R2_BUCKET_NAME || "mnkino-media",
-        Key: key,
-        Body: buffer,
-        ContentType: contentType || "application/octet-stream",
-      })
+    const uploadRes = await fetch(
+      `https://video.bunnycdn.com/library/${libraryId}/videos/${created.guid}`,
+      {
+        method: "PUT",
+        headers: {
+          AccessKey: apiKey,
+          "Content-Type": "application/octet-stream",
+        },
+        body: buffer,
+      }
     );
 
+    if (!uploadRes.ok) {
+      const errText = await uploadRes.text().catch(() => "");
+      return res.status(uploadRes.status).json({
+        error: errText || "Bunny Stream upload failed",
+      });
+    }
+
+    const videoId = created.guid;
     return res.status(200).json({
-      key,
-      url: `${baseUrl}/${key}`,
+      id: videoId,
+      bunny_video_id: videoId,
+      embed_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`,
+      thumbnail_url: `https://vz-${libraryId}.b-cdn.net/${videoId}/thumbnail.jpg`,
     });
   } catch (err) {
-    console.error("R2 upload error:", err);
+    console.error("Bunny upload error:", err);
     return res.status(500).json({ error: err?.message || "Upload failed" });
   }
 }
