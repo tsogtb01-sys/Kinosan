@@ -72,7 +72,8 @@
 
     .hero { position: relative; min-height: min(76vh, 720px); display: flex; align-items: center; padding: 120px 6% 72px; overflow: hidden; border-bottom: 1px solid var(--border); }
     .collage { position: absolute; inset: -24% -14%; display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 16px; transform: rotate(-11deg) scale(1.08); opacity: 0.52; pointer-events: none; }
-    .tile { height: 250px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.12); padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; background-size: cover; background-position: center; box-shadow: inset 0 -80px 60px rgba(9, 11, 16, 0.85); }
+    .tile { position: relative; height: 250px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.12); padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; box-shadow: inset 0 -80px 60px rgba(9, 11, 16, 0.85); }
+    .tile span, .tile strong { position: relative; z-index: 2; }
     .tile span { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #fca5a5; }
     .tile strong { font-size: 0.98rem; color: #fff; }
     .hero::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 75% 30%, rgba(229, 9, 20, 0.16), transparent 45%), linear-gradient(90deg, rgba(9,11,16,0.97) 0%, rgba(9,11,16,0.84) 48%, rgba(9,11,16,0.38) 100%); }
@@ -104,7 +105,10 @@
 
     .movie-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.18s ease, border-color 0.18s ease; }
     .movie-card:hover { transform: translateY(-4px); border-color: rgba(229, 9, 20, 0.55); }
-    .poster { aspect-ratio: 2 / 3; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; background-size: cover; background-position: center; box-shadow: inset 0 -90px 55px rgba(9, 11, 16, 0.92); }
+    .poster { position: relative; aspect-ratio: 2 / 3; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+    .poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+    .poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(9,11,16,0.12) 0%, rgba(9,11,16,0.94) 100%); z-index: 1; pointer-events: none; }
+    .poster-top, .poster-title { position: relative; z-index: 2; }
     .poster-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
     .tag { font-size: 0.66rem; padding: 2px 7px; border-radius: 999px; background: rgba(9, 11, 16, 0.78); border: 1px solid var(--border); color: #e5e7eb; }
     .tag.open { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
@@ -245,7 +249,6 @@
     let cachedMovies = safeReadJSON(MOVIES_KEY, []);
     let toastTimer = null;
 
-    const getPosterUrl = m => m?.poster_url || m?.posterUrl || m?.poster || "";
     const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
     const getMovies = () => (Array.isArray(cachedMovies) ? cachedMovies.filter(m => m && m.title) : []);
     const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
@@ -262,12 +265,31 @@
       }
     }
 
-    function posterBg(movie, genre) {
-      const fallback = GRADIENTS[genre] || FALLBACK_GRADIENT;
-      const poster = getPosterUrl(movie);
-      if (!poster || !isSafeMediaUrl(poster)) return fallback;
-      const safeUrl = escapeAttr(poster);
-      return `linear-gradient(180deg, rgba(9,11,16,0.12) 0%, rgba(9,11,16,0.94) 100%), url("${safeUrl}")`;
+    function getPosterUrl(movie) {
+      const vid = getVideoId(movie);
+      const custom = String(movie?.custom_poster_url || "").trim();
+      const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
+      if (custom && /^https?:\/\//i.test(custom) && isSafeMediaUrl(custom)) {
+        return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}&poster=${encodeURIComponent(custom)}` : custom;
+      }
+      if (rawPoster && isSafeMediaUrl(rawPoster)) return rawPoster;
+      return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+    }
+
+    function getFallbackUrl(movie) {
+      const vid = getVideoId(movie);
+      return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+    }
+
+    function posterHtml(movie, genre) {
+      const gradient = GRADIENTS[genre] || FALLBACK_GRADIENT;
+      const src = getPosterUrl(movie);
+      const fallback = getFallbackUrl(movie);
+      if (!src) return "";
+      const onerr = fallback && fallback !== src
+        ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeAttr(fallback)}';}else{this.remove();}`
+        : `this.remove();`;
+      return `<img class="poster-img" src="${escapeAttr(src)}" alt="${escapeAttr(movie.title)}" loading="lazy" style="background:${gradient}" onerror="${onerr}" />`;
     }
 
     function getGenresFromMovies(movies) {
@@ -321,7 +343,10 @@
       collage.innerHTML = Array.from({ length: 18 }, (_, i) => {
         const m = movies[i % movies.length];
         const g = normalizeGenre(m.genre);
-        return `<div class="tile" style="background-image:${posterBg(m, g)}"><span>${g}</span><strong>${m.title}</strong></div>`;
+        const gradient = GRADIENTS[g] || FALLBACK_GRADIENT;
+        const src = getPosterUrl(m);
+        const bg = src ? `${gradient}` : gradient;
+        return `<div class="tile" style="background:${bg}"><span>${escapeAttr(g)}</span><strong>${escapeAttr(m.title)}</strong></div>`;
       }).join("");
     }
 
@@ -352,6 +377,7 @@
           (!q || m.title.toLowerCase().includes(q))
         );
         if (!matches.length) return "";
+        const gradient = GRADIENTS[genre] || FALLBACK_GRADIENT;
         return `
           <div class="genre-row">
             <div class="genre-row-head">
@@ -361,7 +387,8 @@
             <div class="row-grid-6">
               ${matches.slice(0, ROW_LIMIT).map(m => `
                 <article class="movie-card">
-                  <div class="poster" style="background-image:${posterBg(m, genre)}">
+                  <div class="poster" style="background:${gradient}">
+                    ${posterHtml(m, genre)}
                     <div class="poster-top">
                       <span class="tag">${genre}</span>
                       <span class="tag ${active ? "open" : ""}">${active ? "НЭЭЛТТЭЙ" : "БАГЦ"}</span>
