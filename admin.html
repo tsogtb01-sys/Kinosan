@@ -270,6 +270,28 @@
     const CREATE_UPLOAD_API = "/api/create-upload";
     const ADMIN_API_KEY_STORAGE = "mnkino_admin_api_key";
 
+    const GENRE_MAP = {
+      drama: "Drama",
+      "драм": "Drama",
+      action: "Action",
+      "тулаант": "Action",
+      comedy: "Comedy",
+      "инээдмийн": "Comedy",
+      thriller: "Thriller",
+      "триллер": "Thriller",
+    };
+
+    function normalizeGenres(input) {
+      const list = Array.isArray(input) ? input : [input];
+      return [...new Set(
+        list
+          .flatMap((v) => String(v || "").split(","))
+          .map((v) => v.trim())
+          .filter(Boolean)
+          .map((v) => GENRE_MAP[v.toLowerCase()] || v)
+      )];
+    }
+
     let toastTimer = null;
     let activeObjectUrl = null;
     let uploadedPosterDataUrl = "";
@@ -589,7 +611,10 @@
             const posterCell = poster
               ? `<img class="thumb-poster" src="${escAttr(poster)}" alt="${escAttr(m.title || "")}" />`
               : `<span class="badge">—</span>`;
-            return `<tr><td>${posterCell}</td><td><strong>${escAttr(m.title)}</strong></td><td>${escAttr(m.duration || "—")}</td><td>${escAttr(m.genre || "—")}</td><td>${escAttr(m.director || "—")}</td><td>${escAttr(srcLabel)}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${escAttr(m.id ?? "")}" data-del-movie="${idx}">Устгах</button></td></tr>`;
+            const genreText = Array.isArray(m.genres) && m.genres.length
+              ? normalizeGenres(m.genres).join(", ")
+              : (normalizeGenres(m.genre)[0] || m.genre || "—");
+            return `<tr><td>${posterCell}</td><td><strong>${escAttr(m.title)}</strong></td><td>${escAttr(m.duration || "—")}</td><td>${escAttr(genreText)}</td><td>${escAttr(m.director || "—")}</td><td>${escAttr(srcLabel)}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${escAttr(m.id ?? "")}" data-del-movie="${idx}">Устгах</button></td></tr>`;
           }).join("")
         : `<tr><td colspan="7" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
     }
@@ -702,11 +727,14 @@
         }
 
         submitBtn.textContent = "Хадгалж байна...";
-        const genre = mGenreSelect.value === "__custom" ? mCustomGenre.value.trim() : mGenreSelect.value;
+        const rawGenre = mGenreSelect.value === "__custom" ? mCustomGenre.value.trim() : mGenreSelect.value;
+        const genres = normalizeGenres(rawGenre);
+        const genre = genres[0] || rawGenre;
         const payload = {
           title,
           duration: document.getElementById("mDuration").value.trim(),
           genre,
+          genres,
           director: document.getElementById("mDirector").value.trim(),
           poster_url: posterUrl,
           video_url: videoUrl,
