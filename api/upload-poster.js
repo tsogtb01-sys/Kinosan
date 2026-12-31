@@ -1,3 +1,7 @@
+export const config = {
+  api: { bodyParser: { sizeLimit: "6mb" } },
+};
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -9,60 +13,74 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Forbidden origin" });
   }
 
-  const token = process.env.GITHUB_TOKEN;
-  const repo = process.env.GITHUB_REPO;
-  const branch = process.env.GITHUB_BRANCH || "main";
+  const adminKey = req.headers["x-admin-key"];
+  if (!process.env.ADMIN_API_KEY || adminKey !== process.env.ADMIN_API_KEY) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
 
-  if (!token || !repo) {
-    return res.status(500).json({ error: "GITHUB_TOKEN эсвэл GITHUB_REPO тохируулаагүй байна." });
+  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) {
+    return res.status(500).json({ error: "SUPABASE_URL эсвэл SUPABASE_SERVICE_ROLE_KEY тохируулаагүй байна." });
   }
 
   try {
-    const { videoId, fileName, base64Data } = req.body || {};
-    if (!videoId || !base64Data) {
-      return res.status(400).json({ error: "videoId болон base64Data шаардлагатай." });
+    const body =
+      typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    const rawId = body.bunny_video_id || body.videoId || "poster";
+    const dataUrl = String(body.dataUrl || body.base64Data || body.image || "");
+    const fileName = String(body.fileName || "");
+
+    if (!dataUrl) {
+      return res.status(400).json({ error: "dataUrl эсвэл base64Data шаардлагатай." });
     }
 
-    const cleanId = String(videoId).replace(/[^a-zA-Z0-9_-]/g, "");
-    const extMatch = String(fileName || "poster.jpg").toLowerCase().match(/\.(jpg|jpeg|png|webp)$/);
-    const ext = extMatch ? extMatch[1] : "jpg";
-    const path = `posters/${cleanId}.${ext}`;
-    const content = String(base64Data).replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "");
+    const cleanId = String(rawId).replace(/[^a-zA-Z0-9_-]/g, "") || "poster";
+    const match = dataUrl.match(/^data:(image\/(png|jpeg|jpg|webp));base64,(.+)$/);
 
-    const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-    };
+    let mimeType = "image/jpeg";
+    let ext = "jpg";
+    let base64Payload = "";
 
-    let sha;
-    const existing = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
-    if (existing.ok) {
-      const json = await existing.json();
-      sha = json.sha;
+    if (match) {
+      mimeType = match[1];
+      ext = match[2] === "jpeg" ? "jpg" : match[2];
+      base64Payload = match[3];
+    } else {
+      const extMatch = fileName.toLowerCase().match(/\.(png|jpe?g|webp)$/);
+      ext = extMatch ? (extMatch[1] === "jpeg" ? "jpg" : extMatch[1]) : "jpg";
+      mimeType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+      base64Payload = dataUrl.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "");
     }
 
-    const putRes = await fetch(apiUrl, {
-      method: "PUT",
-      headers,
-      body: JSON.stringify({
-        message: `chore: update poster for ${cleanId}`,
-        content,
-        branch,
-        ...(sha ? { sha } : {}),
-      }),
-    });
+    const buffer = Buffer.from(base64Payload, "base64");
+    const filePath = `${cleanId}-${Date.now()}.${ext}`;
 
-    if (!putRes.ok) {
-      const errText = await putRes.text();
-      return res.status(putRes.status).json({ error: errText });
+    const uploadRes = await fetch(
+      `${supabaseUrl}/storage/v1/object/posters/${filePath}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${serviceKey}`,
+          apikey: serviceKey,
+          "Content-Type": mimeType,
+          "x-upsert": "true",
+        },
+        body: buffer,
+      }
+    );
+
+    if (!uploadRes.ok) {
+      const errText = await uploadRes.text();
+      return res.status(uploadRes.status).json({ error: errText });
     }
 
+    const publicUrl = `${supabaseUrl}/storage/v1/object/public/posters/${filePath}`;
     return res.status(200).json({
       ok: true,
       videoId: cleanId,
-      posterPath: `/${path}`,
+      poster_url: publicUrl,
+      posterPath: `/posters/${filePath}`,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Upload failed" });
