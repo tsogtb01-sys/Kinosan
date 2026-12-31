@@ -18,7 +18,7 @@
       --danger: #f87171;
       --border: rgba(255, 255, 255, 0.11);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -218,8 +218,8 @@
         <input id="mDirector" type="text" placeholder="Зохиогч" required />
         <input id="mPosterUrl" type="url" placeholder="Постер URL (сонголтоор)" class="span-2" />
         <label class="file-field">
-          <span>Постер зураг (зөвхөн урьдчилан харах)</span>
-          <input id="mPosterFile" type="file" accept="image/*" />
+          <span>Постер зураг (Supabase Storage руу хуулагдана)</span>
+          <input id="mPosterFile" type="file" accept="image/png,image/jpeg,image/jpg,image/webp,image/*" />
         </label>
         <div class="poster-preview-row">
           <img id="posterPreview" class="poster-preview" alt="Постер" hidden />
@@ -268,6 +268,7 @@
 
     const MOVIES_API = "/api/movies";
     const CREATE_UPLOAD_API = "/api/create-upload";
+    const UPLOAD_POSTER_API = "/api/upload-poster";
     const ADMIN_API_KEY_STORAGE = "mnkino_admin_api_key";
 
     const GENRE_MAP = {
@@ -294,7 +295,7 @@
 
     let toastTimer = null;
     let activeObjectUrl = null;
-    let uploadedPosterDataUrl = "";
+    let posterPreviewUrl = "";
     let cachedMovies = [];
 
     const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
@@ -327,6 +328,43 @@
         if (key) sessionStorage.setItem(ADMIN_API_KEY_STORAGE, key);
       }
       return key;
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Постер зураг уншихад алдаа гарлаа."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function apiUploadPoster(file, bunnyVideoId) {
+      if (!file) return "";
+      const adminKey = getAdminApiKey();
+      if (!adminKey) throw new Error("ADMIN_API_KEY оруулаагүй байна.");
+
+      const dataUrl = await fileToDataUrl(file);
+      const res = await fetch(UPLOAD_POSTER_API, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-key": adminKey,
+        },
+        body: JSON.stringify({
+          bunny_video_id: bunnyVideoId || "poster",
+          dataUrl,
+        }),
+      });
+      if (res.status === 401) {
+        sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
+        throw new Error("ADMIN_API_KEY буруу байна.");
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.poster_url) {
+        throw new Error(data.error || `Постер хуулахад алдаа гарлаа (${res.status})`);
+      }
+      return data.poster_url;
     }
 
     async function apiUploadVideoTus(file, title, onProgress) {
@@ -644,9 +682,9 @@
     mPosterFile.addEventListener("change", () => {
       const file = mPosterFile.files?.[0];
       if (!file) return;
-      if (uploadedPosterDataUrl) URL.revokeObjectURL(uploadedPosterDataUrl);
-      uploadedPosterDataUrl = URL.createObjectURL(file);
-      posterPreview.src = uploadedPosterDataUrl;
+      if (posterPreviewUrl) URL.revokeObjectURL(posterPreviewUrl);
+      posterPreviewUrl = URL.createObjectURL(file);
+      posterPreview.src = posterPreviewUrl;
       posterPreview.hidden = false;
       clearPosterBtn.hidden = false;
     });
@@ -654,8 +692,8 @@
     clearPosterBtn.addEventListener("click", () => {
       mPosterFile.value = "";
       mPosterUrl.value = "";
-      if (uploadedPosterDataUrl) URL.revokeObjectURL(uploadedPosterDataUrl);
-      uploadedPosterDataUrl = "";
+      if (posterPreviewUrl) URL.revokeObjectURL(posterPreviewUrl);
+      posterPreviewUrl = "";
       posterPreview.removeAttribute("src");
       posterPreview.hidden = true;
       clearPosterBtn.hidden = true;
@@ -713,10 +751,11 @@
       submitBtn.disabled = true;
       try {
         const title = document.getElementById("mTitle").value.trim();
-        const posterUrl = mPosterUrl.value.trim();
+        let posterUrl = mPosterUrl.value.trim();
         let videoUrl = mUrl.value.trim();
         let bunnyVideoId = "";
         const videoFile = mFile.files?.[0];
+        const posterFile = mPosterFile.files?.[0];
 
         if (videoFile) {
           const bunny = await apiUploadVideoTus(videoFile, title, pct => {
@@ -724,6 +763,12 @@
           });
           bunnyVideoId = bunny.videoId;
           videoUrl = bunny.embedUrl;
+        }
+
+        if (posterFile) {
+          submitBtn.textContent = "Постер хуулж байна...";
+          posterUrl = await apiUploadPoster(posterFile, bunnyVideoId || title);
+          mPosterUrl.value = posterUrl;
         }
 
         submitBtn.textContent = "Хадгалж байна...";
@@ -750,8 +795,8 @@
         mCustomGenre.hidden = true;
         posterPreview.hidden = true;
         clearPosterBtn.hidden = true;
-        if (uploadedPosterDataUrl) URL.revokeObjectURL(uploadedPosterDataUrl);
-        uploadedPosterDataUrl = "";
+        if (posterPreviewUrl) URL.revokeObjectURL(posterPreviewUrl);
+        posterPreviewUrl = "";
         await renderMovies();
         renderFinanceAndChart();
         showToast("Кино нэмэгдлээ.");
