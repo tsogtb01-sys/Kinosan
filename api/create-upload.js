@@ -4,15 +4,24 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
 
   const adminKey = req.headers["x-admin-key"];
-  if (!adminKey || adminKey !== process.env.ADMIN_API_KEY) {
+  if (!process.env.ADMIN_API_KEY || adminKey !== process.env.ADMIN_API_KEY) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 
-  const { title } = req.body || {};
+  const body =
+    typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+  const title = String(body.title || "").trim();
   if (!title) return res.status(400).json({ error: "Title is required" });
 
-  const libraryId = process.env.BUNNY_LIBRARY_ID;
+  const libraryId =
+    process.env.BUNNY_STREAM_LIBRARY_ID ||
+    process.env.BUNNY_LIBRARY_ID ||
+    "857768";
   const apiKey = process.env.BUNNY_STREAM_API_KEY;
+
+  if (!apiKey) {
+    return res.status(500).json({ error: "Missing BUNNY_STREAM_API_KEY" });
+  }
 
   const createRes = await fetch(
     `https://video.bunnycdn.com/library/${libraryId}/videos`,
