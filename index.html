@@ -116,6 +116,7 @@
     .poster-title { font-size: 0.92rem; font-weight: 800; line-height: 1.25; }
     .movie-body { padding: 10px; display: grid; gap: 8px; }
     .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
+    .movie-views { color: var(--muted); font-size: 0.75rem; }
     .movie-body button { padding: 7px 10px; font-size: 0.82rem; }
 
     .empty-catalog { border: 1px dashed var(--border); border-radius: 18px; padding: 40px 24px; text-align: center; color: var(--muted); background: rgba(255, 255, 255, 0.02); }
@@ -201,7 +202,6 @@
       <p>Админаас нэмсэн кинонууд сонгосон жанр болон постертойгоо автоматаар ангилагдаж орно.</p>
       <div class="hero-cta">
         <a href="plans.html"><button class="accent">Одоо эхлэх</button></a>
-        <a href="admin.html"><button>Админ хэсэг</button></a>
       </div>
     </div>
   </section>
@@ -295,6 +295,10 @@
     const getMoviePrice = m => {
       const raw = Number(m?.price ?? m?.rentalPrice ?? m?.amount);
       return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MOVIE_PRICE;
+    };
+    const getMovieViews = m => {
+      const raw = Number(String(m?.views ?? m?.view_count ?? m?.views_count ?? 0).replace(/[^\d.-]/g, ""));
+      return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
     };
     const hasPass = () => Boolean(session.contact) && (Boolean(session.permanent) || Date.now() < Number(session.expiresAt || 0));
     const isMoviePurchased = movie => {
@@ -495,6 +499,7 @@
                 const purchased = isMoviePurchased(m);
                 const unlocked = activePass || purchased;
                 const price = getMoviePrice(m);
+                const views = getMovieViews(m);
                 const badgeText = activePass ? "БАГЦ" : (purchased ? "АВСАН" : `${price.toLocaleString()}₮`);
                 const badgeClass = unlocked ? "open" : "buy";
                 const btnText = unlocked ? "Үзэх" : `Авах · ${price.toLocaleString()}₮`;
@@ -510,6 +515,7 @@
                     </div>
                     <div class="movie-body">
                       <div class="movie-meta"><span>${m.year || ""}</span><span>${m.duration || `${price.toLocaleString()}₮`}</span></div>
+                      <div class="movie-views">${views.toLocaleString("mn-MN")} үзэлт</div>
                       <button class="${unlocked ? "primary" : ""}" data-watch-id="${escapeAttr(vid)}" data-watch-title="${escapeAttr(m.title)}">${btnText}</button>
                     </div>
                   </article>
