@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='28'%3EMK%3C/text%3E%3C/svg%3E" />
   <style>
     :root { --bg: #090b10; --surface: #121620; --card: #171c28; --text: #f5f7fb; --muted: #9aa4b5; --accent: #e50914; --border: rgba(255,255,255,0.11); }
-- { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; }
     .topbar { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 40; width: min(1240px, calc(100% - 28px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 999px; background: rgba(14,17,25,0.84); backdrop-filter: blur(16px); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
@@ -113,7 +113,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3Z"/></svg>
           <span>Миний багц</span>
         </a>
-        <a class="profile-item" href="index.html">
+        <a class="profile-item" href="settings.html">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
           <span>Тохиргоо</span>
         </a>
@@ -147,10 +147,11 @@
     let toastTimer = null;
 
     function readJSON(key, fallback) { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; } }
+    function escapeHtml(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
     function showToast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600); }
     function formatContact(c) { if (!c) return ""; const d = c.replace(/^\+976/, "").replace(/\D/g, ""); return c.startsWith("+976") && d.length === 8 ? `+976 ${d.slice(0,4)} ${d.slice(4)}` : c; }
 
-    const session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
+    const session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
     const loggedIn = Boolean(session.contact);
     document.getElementById("authLink").hidden = loggedIn;
     document.getElementById("profileBtn").hidden = !loggedIn;
@@ -182,18 +183,21 @@
       `;
     } else {
       document.getElementById("subText").textContent = `Нийт ${myItems.length} контент худалдаж авсан байна.`;
-      container.innerHTML = `<div class="grid-6">${myItems.map(m => `
+      container.innerHTML = `<div class="grid-6">${myItems.map(m => {
+        const videoId = String(m.bunny_video_id || m.video_id || m.id || "").trim();
+        return `
         <article class="movie-card">
           <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Drama}">
-            <span class="tag">${m.genre || "Кино"}</span>
-            <div class="poster-title">${m.title}</div>
+            <span class="tag">${escapeHtml(m.genre || "Кино")}</span>
+            <div class="poster-title">${escapeHtml(m.title)}</div>
           </div>
           <div class="movie-body">
-            <div class="movie-meta"><span>${m.year || ""}</span><span>${m.duration || ""}</span></div>
-            <button class="primary" data-watch="${m.title}">Үзэх</button>
+            <div class="movie-meta"><span>${escapeHtml(m.year || "")}</span><span>${escapeHtml(m.duration || "")}</span></div>
+            <button class="primary" data-watch-id="${escapeHtml(videoId)}" data-watch-title="${escapeHtml(m.title)}">Үзэх</button>
           </div>
         </article>
-      `).join("")}</div>`;
+      `;
+      }).join("")}</div>`;
     }
 
     const genreDropdownBtn = document.getElementById("genreDropdownBtn"), genreMenu = document.getElementById("genreMenu");
@@ -202,7 +206,18 @@
     profileBtn.addEventListener("click", e => { e.stopPropagation(); const open = profileMenu.hidden; profileMenu.hidden = !open; genreMenu.hidden = true; profileBtn.setAttribute("aria-expanded", String(open)); });
     document.addEventListener("click", () => { genreMenu.hidden = true; profileMenu.hidden = true; });
     document.getElementById("logoutBtn").addEventListener("click", () => { localStorage.removeItem(SESSION_KEY); window.location.href = "index.html"; });
-    container.addEventListener("click", e => { const t = e.target.dataset.watch; if (t) showToast(`"${t}" тоглуулж байна.`); });
+    container.addEventListener("click", e => {
+      const btn = e.target.closest("[data-watch-title]");
+      if (!btn) return;
+      const id = btn.dataset.watchId || "";
+      const title = btn.dataset.watchTitle || "";
+      if (id) {
+        const params = new URLSearchParams({ id, title });
+        window.location.href = `watch.html?${params.toString()}`;
+      } else {
+        showToast(`"${title}" тоглуулж байна.`);
+      }
+    });
   </script>
 </body>
 </html>
