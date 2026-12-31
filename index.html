@@ -298,9 +298,7 @@
       const vid = getVideoId(movie);
       const custom = String(movie?.custom_poster_url || "").trim();
       const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
-      if (custom && /^https?:\/\//i.test(custom) && isSafeMediaUrl(custom)) {
-        return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}&poster=${encodeURIComponent(custom)}` : custom;
-      }
+      if (custom && isSafeMediaUrl(custom)) return custom;
       if (rawPoster && isSafeMediaUrl(rawPoster)) return rawPoster;
       return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
     }
@@ -375,7 +373,7 @@
         const g = normalizeGenre(m);
         const gradient = GRADIENTS[g] || FALLBACK_GRADIENT;
         const src = getPosterUrl(m);
-        const bg = src ? `${gradient}` : gradient;
+        const bg = src ? `url('${escapeAttr(src)}') center/cover no-repeat, ${gradient}` : gradient;
         return `<div class="tile" style="background:${bg}"><span>${escapeAttr(g)}</span><strong>${escapeAttr(m.title)}</strong></div>`;
       }).join("");
     }
