@@ -382,10 +382,13 @@
       drama: "Drama",
       "драм": "Drama",
       action: "Action",
+      "тулаан": "Action",
       "тулаант": "Action",
       comedy: "Comedy",
+      "инээд": "Comedy",
       "инээдмийн": "Comedy",
       thriller: "Thriller",
+      "аймшиг": "Thriller",
       "триллер": "Thriller"
     };
     const SESSION_KEY = "kinosan_member_v1";
@@ -422,9 +425,7 @@
       const vid = getVideoId(movie);
       const custom = String(movie?.custom_poster_url || "").trim();
       const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
-      if (custom && /^https?:\/\//i.test(custom)) {
-        return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}&poster=${encodeURIComponent(custom)}` : custom;
-      }
+      if (custom && /^https?:\/\//i.test(custom)) return custom;
       if (rawPoster) return rawPoster;
       return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
     }
