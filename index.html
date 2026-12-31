@@ -112,6 +112,7 @@
     .poster-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
     .tag { font-size: 0.66rem; padding: 2px 7px; border-radius: 999px; background: rgba(9, 11, 16, 0.78); border: 1px solid var(--border); color: #e5e7eb; }
     .tag.open { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    .tag.buy { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
     .poster-title { font-size: 0.92rem; font-weight: 800; line-height: 1.25; }
     .movie-body { padding: 10px; display: grid; gap: 8px; }
     .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
@@ -210,7 +211,7 @@
       <div class="section-head">
         <div>
           <h2>MNKINO</h2>
-          <p style="color:var(--muted);font-size:0.9rem;">Жанр бүр автоматаар эгнээ болж гарна.</p>
+          <p style="color:var(--muted);font-size:0.9rem;">Багцгүй бол кино бүр 4,500₮; багцтай бол бүгд нээлттэй.</p>
         </div>
         <div class="filters">
           <input id="searchInput" type="search" placeholder="Кино хайх..." />
@@ -225,9 +226,12 @@
 
   <script>
     const ROW_LIMIT = 6;
+    const DEFAULT_MOVIE_PRICE = 4500;
     const MOVIES_API = "/api/movies";
     const SESSION_KEY = "kinosan_member_v1";
+    const USERS_KEY = "kinosan_users_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
+    const FINANCE_KEY = "kinosan_finance_v1";
     const CLEANED_KEY = "kinosan_legacy_cleaned_v1";
     const GRADIENTS = {
       Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
@@ -256,14 +260,87 @@
     function safeReadJSON(key, fallback) {
       try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
     }
-    let session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
+    function safeWriteJSON(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    }
+
+    const normalizeContact = c => String(c || "").replace(/\D/g, "");
+
+    function loadSession() {
+      const raw = safeReadJSON(SESSION_KEY, {});
+      const users = safeReadJSON(USERS_KEY, []);
+      const contact = raw.contact || null;
+      const user = contact ? users.find(u => normalizeContact(u.contact) === normalizeContact(contact)) : null;
+      const mergedPurchased = [
+        ...new Set([
+          ...(Array.isArray(raw.purchasedIds) ? raw.purchasedIds : []),
+          ...(Array.isArray(user?.purchasedIds) ? user.purchasedIds : [])
+        ].map(String).filter(Boolean))
+      ];
+      return {
+        contact,
+        name: raw.name || user?.name || null,
+        expiresAt: Math.max(Number(raw.expiresAt || 0), Number(user?.expiresAt || 0)),
+        permanent: Boolean(raw.permanent || user?.permanent),
+        purchasedIds: mergedPurchased
+      };
+    }
+
+    let session = loadSession();
     let cachedMovies = safeReadJSON(MOVIES_KEY, []);
     let toastTimer = null;
 
     const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
     const getMovies = () => (Array.isArray(cachedMovies) ? cachedMovies.filter(m => m && m.title) : []);
-    const hasAccess = () => Boolean(session.contact) && (Boolean(session.permanent) || Date.now() < (session.expiresAt || 0));
-    const saveSession = () => { try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {} };
+    const getMoviePrice = m => {
+      const raw = Number(m?.price ?? m?.rentalPrice ?? m?.amount);
+      return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MOVIE_PRICE;
+    };
+    const hasPass = () => Boolean(session.contact) && (Boolean(session.permanent) || Date.now() < Number(session.expiresAt || 0));
+    const isMoviePurchased = movie => {
+      if (!session.contact) return false;
+      const vid = getVideoId(movie);
+      const ids = new Set((Array.isArray(session.purchasedIds) ? session.purchasedIds : []).map(String));
+      return Boolean(vid && ids.has(vid));
+    };
+    const canWatchMovie = movie => hasPass() || isMoviePurchased(movie);
+
+    function syncSessionAndUser() {
+      const purchasedIds = [...new Set((Array.isArray(session.purchasedIds) ? session.purchasedIds : []).map(String).filter(Boolean))];
+      session.purchasedIds = purchasedIds;
+      safeWriteJSON(SESSION_KEY, session);
+
+      if (!session.contact) return;
+      const users = safeReadJSON(USERS_KEY, []);
+      const idx = users.findIndex(u => normalizeContact(u.contact) === normalizeContact(session.contact));
+      if (idx >= 0) {
+        users[idx] = {
+          ...users[idx],
+          name: session.name || users[idx].name || null,
+          permanent: Boolean(session.permanent || users[idx].permanent),
+          expiresAt: Math.max(Number(session.expiresAt || 0), Number(users[idx].expiresAt || 0)),
+          purchasedIds: [...new Set([...(users[idx].purchasedIds || []).map(String), ...purchasedIds])]
+        };
+        safeWriteJSON(USERS_KEY, users);
+      }
+    }
+
+    function recordMoviePurchaseFinance(movie, amount) {
+      const logs = safeReadJSON(FINANCE_KEY, []);
+      const entry = {
+        id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        type: "movie_purchase",
+        movieId: getVideoId(movie),
+        movieTitle: movie.title || "",
+        userContact: session.contact,
+        amount: Number(amount) || DEFAULT_MOVIE_PRICE,
+        currency: "MNT",
+        createdAt: new Date().toISOString()
+      };
+      logs.unshift(entry);
+      safeWriteJSON(FINANCE_KEY, logs);
+    }
+
     const escapeAttr = s => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
     function normalizeGenres(movieOrInput) {
@@ -381,7 +458,7 @@
     function renderGenreRows() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const selectedGenre = document.getElementById("genreSelect").value;
-      const active = hasAccess();
+      const activePass = hasPass();
       const allMovies = getMovies();
       const allGenres = getGenresFromMovies(allMovies);
       syncGenreSelect(allGenres);
@@ -413,22 +490,31 @@
               <a class="see-all-link" href="genre.html?genre=${encodeURIComponent(genre)}">See All →</a>
             </div>
             <div class="row-grid-6">
-              ${matches.slice(0, ROW_LIMIT).map(m => `
-                <article class="movie-card">
-                  <div class="poster" style="background:${gradient}">
-                    ${posterHtml(m, genre)}
-                    <div class="poster-top">
-                      <span class="tag">${genre}</span>
-                      <span class="tag ${active ? "open" : ""}">${active ? "НЭЭЛТТЭЙ" : "БАГЦ"}</span>
+              ${matches.slice(0, ROW_LIMIT).map(m => {
+                const vid = getVideoId(m);
+                const purchased = isMoviePurchased(m);
+                const unlocked = activePass || purchased;
+                const price = getMoviePrice(m);
+                const badgeText = activePass ? "БАГЦ" : (purchased ? "АВСАН" : `${price.toLocaleString()}₮`);
+                const badgeClass = unlocked ? "open" : "buy";
+                const btnText = unlocked ? "Үзэх" : `Авах · ${price.toLocaleString()}₮`;
+                return `
+                  <article class="movie-card">
+                    <div class="poster" style="background:${gradient}">
+                      ${posterHtml(m, genre)}
+                      <div class="poster-top">
+                        <span class="tag">${genre}</span>
+                        <span class="tag ${badgeClass}">${badgeText}</span>
+                      </div>
+                      <div class="poster-title">${m.title}</div>
                     </div>
-                    <div class="poster-title">${m.title}</div>
-                  </div>
-                  <div class="movie-body">
-                    <div class="movie-meta"><span>${m.year || ""}</span><span>${m.duration || ""}</span></div>
-                    <button class="${active ? "primary" : ""}" data-watch-id="${escapeAttr(getVideoId(m))}" data-watch-title="${escapeAttr(m.title)}">${active ? "Үзэх" : "Эрх авах"}</button>
-                  </div>
-                </article>
-              `).join("")}
+                    <div class="movie-body">
+                      <div class="movie-meta"><span>${m.year || ""}</span><span>${m.duration || `${price.toLocaleString()}₮`}</span></div>
+                      <button class="${unlocked ? "primary" : ""}" data-watch-id="${escapeAttr(vid)}" data-watch-title="${escapeAttr(m.title)}">${btnText}</button>
+                    </div>
+                  </article>
+                `;
+              }).join("")}
             </div>
           </div>
         `;
@@ -462,7 +548,7 @@
         const data = await res.json();
         if (Array.isArray(data)) {
           cachedMovies = data;
-          try { localStorage.setItem(MOVIES_KEY, JSON.stringify(data)); } catch {}
+          safeWriteJSON(MOVIES_KEY, data);
         }
       } catch (err) {
         console.error(err);
@@ -500,26 +586,53 @@
     });
 
     document.getElementById("focusSearchLink").addEventListener("click", () => setTimeout(() => document.getElementById("searchInput").focus(), 120));
-    document.getElementById("logoutBtn").addEventListener("click", () => { session = { contact: null, name: null, expiresAt: 0, permanent: false }; saveSession(); render(); showToast("Системээс гарлаа."); });
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      session = { contact: null, name: null, expiresAt: 0, permanent: false, purchasedIds: [] };
+      safeWriteJSON(SESSION_KEY, session);
+      render();
+      showToast("Системээс гарлаа.");
+    });
     document.getElementById("searchInput").addEventListener("input", renderGenreRows);
     document.getElementById("genreSelect").addEventListener("change", renderGenreRows);
     document.getElementById("genreRows").addEventListener("click", e => {
       const btn = e.target.closest("[data-watch-title]");
       if (!btn) return;
-      if (hasAccess()) {
-        const title = btn.dataset.watchTitle || "";
-        const id = btn.dataset.watchId || "";
-        const movie = getMovies().find(m => m.title === title) || { id, title };
+      const title = btn.dataset.watchTitle || "";
+      const id = btn.dataset.watchId || "";
+      const movie = getMovies().find(m => (id && getVideoId(m) === id) || m.title === title) || { id, title };
+
+      if (canWatchMovie(movie)) {
         openWatchPage(movie);
-      } else {
-        showToast("Багц сонгох хуудас руу шилжиж байна...");
-        window.location.href = "plans.html";
+        return;
       }
+
+      if (!session.contact) {
+        showToast("Кино авахын тулд эхлээд нэвтэрнэ үү.");
+        window.location.href = "login.html";
+        return;
+      }
+
+      const price = getMoviePrice(movie);
+      const vid = getVideoId(movie);
+      if (!vid) {
+        showToast("Киноны ID олдсонгүй.");
+        return;
+      }
+
+      const ok = window.confirm(`"${movie.title}" киног ${price.toLocaleString()}₮-өөр авах уу? (Эсвэл Багц авч бүх киног нээлттэй үзэж болно.)`);
+      if (!ok) return;
+
+      session.purchasedIds = [...new Set([...(session.purchasedIds || []), vid])];
+      syncSessionAndUser();
+      recordMoviePurchaseFinance(movie, price);
+      renderGenreRows();
+      showToast(`"${movie.title}" авлаа (${price.toLocaleString()}₮). Тоглуулж байна...`);
+      openWatchPage(movie);
     });
 
     window.addEventListener("storage", e => {
       if (e.key === MOVIES_KEY) { cachedMovies = safeReadJSON(MOVIES_KEY, []); buildCollage(); renderGenreRows(); }
-      if (e.key === SESSION_KEY) { session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false }); render(); }
+      if (e.key === SESSION_KEY || e.key === USERS_KEY) { session = loadSession(); render(); }
     });
 
     render();
