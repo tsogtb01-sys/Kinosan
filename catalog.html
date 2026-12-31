@@ -138,8 +138,8 @@
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
     }
 
-    let session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
-    const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
+    let session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
+    const hasAccess = () => Boolean(session.contact) && (Boolean(session.permanent) || Date.now() < (session.expiresAt || 0));
     document.getElementById("memberBadge").textContent = session.contact ? (session.name || session.contact) : "Зочин";
 
     let cachedMovies = readJSON(MOVIES_KEY, []);
@@ -294,7 +294,7 @@
     window.addEventListener("storage", e => {
       if (e.key === MOVIES_KEY) { cachedMovies = readJSON(MOVIES_KEY, []); render(); }
       if (e.key === SESSION_KEY) {
-        session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
+        session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
         document.getElementById("memberBadge").textContent = session.contact ? (session.name || session.contact) : "Зочин";
         render();
       }
