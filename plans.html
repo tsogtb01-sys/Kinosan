@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='28'%3EMK%3C/text%3E%3C/svg%3E" />
   <style>
     :root { --bg: #090b10; --surface: #121620; --text: #f5f7fb; --muted: #9aa4b5; --accent: #e50914; --border: rgba(255,255,255,0.11); }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; }
     .topbar { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 40; width: min(1240px, calc(100% - 28px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 999px; background: rgba(14,17,25,0.84); backdrop-filter: blur(16px); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
@@ -78,7 +78,7 @@
       <p id="passInfo">Эрх идэвхгүй байна.</p>
     </div>
     <div id="plansGrid" class="plans"></div>
-    <div><a href="catalog.html"><button>← MNKINO руу буцах</button></a></div>
+    <div><a href="catalog.html"><button type="button">← MNKINO руу буцах</button></a></div>
   </main>
   <div id="toast" class="toast" hidden></div>
 
@@ -89,15 +89,31 @@
       { id: "3m", label: "3 сар (Улирал)", days: 90, price: 39500, desc: "Улирлын хэмнэлттэй багц", featured: true },
       { id: "perm", label: "Үүрдийн эрх", days: 36500, permanent: true, price: 199500, desc: "Бүх кино, цуврал хязгааргүй" }
     ];
-    const SESSION_KEY = "kinosan_member_v1", USERS_KEY = "kinosan_users_v1";
+    const SESSION_KEY = "kinosan_member_v1", USERS_KEY = "kinosan_users_v1", FINANCE_KEY = "kinosan_finance_v1";
     let toastTimer = null;
 
     function readJSON(key, fallback) { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; } }
     function showToast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600); }
+    function currentMonthKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+    function recordIncome(contact, plan) {
+      const items = readJSON(FINANCE_KEY, []);
+      items.unshift({
+        id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: "income",
+        month: currentMonthKey(),
+        note: `Багц (${contact}): ${plan.label}`,
+        amount: plan.price,
+        auto: true
+      });
+      localStorage.setItem(FINANCE_KEY, JSON.stringify(items));
+    }
 
     function render() {
       const s = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
-      const active = Boolean(s.contact) && (s.permanent || Date.now() < (s.expiresAt || 0));
+      const active = Boolean(s.contact) && (Boolean(s.permanent) || Date.now() < (s.expiresAt || 0));
       document.getElementById("memberBadge").textContent = s.contact ? (s.name || s.contact) : "Зочин";
       document.getElementById("passInfo").textContent = active
         ? (s.permanent ? "Идэвхтэй эрх: Үүрдийн эрх идэвхтэй." : `Идэвхтэй эрх: ${new Date(s.expiresAt).toLocaleDateString("mn-MN")} хүртэл бүх кино нээлттэй.`)
@@ -109,7 +125,7 @@
             <div class="price">${p.price.toLocaleString()}₮</div>
             <ul><li>• Бүх кино, цуврал хязгааргүй</li><li>• ${p.desc}</li></ul>
           </div>
-          <button class="accent" data-plan="${p.id}">Сонгох</button>
+          <button type="button" class="accent" data-plan="${p.id}">Сонгох</button>
         </div>
       `).join("");
     }
@@ -118,24 +134,30 @@
     genreDropdownBtn.addEventListener("click", e => { e.stopPropagation(); const open = genreMenu.hidden; genreMenu.hidden = !open; genreDropdownBtn.setAttribute("aria-expanded", String(open)); });
     document.addEventListener("click", () => { genreMenu.hidden = true; genreDropdownBtn.setAttribute("aria-expanded", "false"); });
     document.getElementById("plansGrid").addEventListener("click", e => {
-      const id = e.target.dataset.plan; if (!id) return;
+      const btn = e.target.closest("[data-plan]");
+      const id = btn?.dataset.plan;
+      if (!id) return;
       const s = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
-      if (!s.contact) { showToast("Эхлээд нүүр хуудас дээр бүртгүүлж нэвтэрнэ үү."); setTimeout(() => { window.location.href = "index.html"; }, 900); return; }
+      if (!s.contact) { showToast("Эхлээд нэвтэрч бүртгүүлнэ үү."); setTimeout(() => { window.location.href = "login.html"; }, 900); return; }
       const plan = PLANS.find(p => p.id === id);
+      if (!plan) return;
       if (plan.permanent) {
         s.permanent = true;
       } else {
+        s.permanent = false;
         s.expiresAt = Math.max(Date.now(), s.expiresAt || 0) + plan.days * 86400000;
       }
       localStorage.setItem(SESSION_KEY, JSON.stringify(s));
       const users = readJSON(USERS_KEY, []);
       const idx = users.findIndex(u => u.contact === s.contact);
       if (idx !== -1) {
-        users[idx].expiresAt = s.expiresAt;
-        if (s.permanent) users[idx].permanent = true;
+        users[idx].expiresAt = s.expiresAt || 0;
+        users[idx].permanent = Boolean(s.permanent);
         localStorage.setItem(USERS_KEY, JSON.stringify(users));
       }
-      render(); showToast(`${plan.label} идэвхжлээ.`);
+      recordIncome(s.contact, plan);
+      render();
+      showToast(`${plan.label} идэвхжлээ.`);
     });
     render();
   </script>
