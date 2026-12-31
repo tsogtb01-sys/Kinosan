@@ -1,5 +1,3 @@
-const DEFAULT_POSTER_OVERRIDES = {};
-
 function sanitizeUrl(raw) {
   const value = String(raw || "").trim();
   if (!value) return "";
@@ -9,134 +7,135 @@ function sanitizeUrl(raw) {
   return "";
 }
 
-function getPosterOverrides() {
-  const merged = { ...DEFAULT_POSTER_OVERRIDES };
-  const rawEnvJson = process.env.POSTER_OVERRIDES_JSON;
-  if (rawEnvJson) {
-    try {
-      const parsed = JSON.parse(rawEnvJson);
-      if (parsed && typeof parsed === "object") {
-        for (const [videoId, url] of Object.entries(parsed)) {
-          const cleanId = String(videoId || "").trim();
-          const cleanUrl = sanitizeUrl(url);
-          if (cleanId && cleanUrl) {
-            merged[cleanId] = cleanUrl;
-          }
-        }
+function normalizeGenre(name) {
+  const raw = String(name || "").trim();
+  if (!raw) return "";
+  const lower = raw.toLowerCase();
+  if (lower === "drama" || lower === "драм") return "Drama";
+  if (lower === "action" || lower === "тулаан" || lower === "тулаант") return "Action";
+  if (lower === "comedy" || lower === "инээд" || lower === "инээдмийн") return "Comedy";
+  if (lower === "thriller" || lower === "аймшиг" || lower === "триллер") return "Thriller";
+  return raw;
+}
+
+function normalizeGenres(input) {
+  const arr = Array.isArray(input) ? input : (input ? [input] : []);
+  const out = [];
+  for (const item of arr) {
+    const parts = String(item || "").split(",");
+    for (const part of parts) {
+      const g = normalizeGenre(part);
+      if (g && g !== "Бусад" && !out.includes(g)) {
+        out.push(g);
       }
-    } catch {
-      // Буруу JSON байвал алдаа унагахгүй
     }
   }
-  return merged;
+  return out;
 }
 
 export default async function handler(req, res) {
   const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID || "857768";
   const apiKey = process.env.BUNNY_STREAM_API_KEY;
+  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!apiKey) {
     return res.status(500).json({ error: "Missing BUNNY_STREAM_API_KEY" });
   }
 
-  const libraryBase = `https://video.bunnycdn.com/library/${libraryId}`;
-  const bunnyBase = `${libraryBase}/videos`;
-  const posterOverrides = getPosterOverrides();
+  const bunnyBase = `https://video.bunnycdn.com/library/${libraryId}/videos`;
 
-  const normalizeGenre = (name) => {
-    const raw = String(name || "").trim();
-    if (!raw) return "Бусад";
-    const lower = raw.toLowerCase();
-    if (lower === "drama" || lower === "драм") return "Drama";
-    if (lower === "action" || lower === "тулаан" || lower === "тулаант") return "Action";
-    if (lower === "comedy" || lower === "инээд" || lower === "инээдмийн") return "Comedy";
-    if (lower === "thriller" || lower === "аймшиг" || lower === "триллер") return "Thriller";
-    return raw;
+  const supabaseHeaders = {
+    Authorization: `Bearer ${serviceKey}`,
+    apikey: serviceKey,
+    "Content-Type": "application/json",
   };
 
-  const fetchCollectionMap = async () => {
+  const fetchMetaMap = async () => {
     const map = new Map();
+    if (!supabaseUrl || !serviceKey) return map;
     try {
-      const r = await fetch(`${libraryBase}/collections?page=1&itemsPerPage=100`, {
-        headers: { AccessKey: apiKey },
+      const r = await fetch(`${supabaseUrl}/rest/v1/movie_meta?select=*`, {
+        headers: supabaseHeaders,
       });
       if (!r.ok) return map;
-      const data = await r.json().catch(() => ({}));
-      const items = Array.isArray(data.items) ? data.items : [];
-      for (const col of items) {
-        const guid = String(col?.guid || col?.id || "").trim();
-        if (guid) {
-          map.set(guid, normalizeGenre(col?.name));
+      const rows = await r.json().catch(() => []);
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          if (row?.bunny_video_id) {
+            map.set(row.bunny_video_id, row);
+          }
         }
       }
-    } catch {}
+    } catch {
+      // Supabase уншихад алдаа гарвал Bunny-ийн өгөгдлөөр үргэлжилнэ
+    }
     return map;
   };
 
-  const ensureCollectionId = async (requestedGenre, collectionMap) => {
-    const normalized = normalizeGenre(requestedGenre);
-    if (!normalized || normalized === "Бусад") return "";
-    const target = normalized.toLowerCase();
-
-    const colsRes = await fetch(`${libraryBase}/collections?page=1&itemsPerPage=100`, {
-      headers: { AccessKey: apiKey },
-    });
-    const colsData = await colsRes.json().catch(() => ({}));
-    const cols = Array.isArray(colsData.items) ? colsData.items : [];
-    const matched = cols.find((c) => normalizeGenre(c?.name).toLowerCase() === target);
-    if (matched?.guid) return matched.guid;
-
-    const createColRes = await fetch(`${libraryBase}/collections`, {
-      method: "POST",
-      headers: { AccessKey: apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ name: normalized }),
-    });
-    const createdCol = await createColRes.json().catch(() => ({}));
-    if (createColRes.ok && createdCol?.guid) {
-      collectionMap.set(createdCol.guid, normalized);
-      return createdCol.guid;
+  const upsertMeta = async (videoId, { genres, poster_url, description, director }) => {
+    if (!supabaseUrl || !serviceKey || !videoId) return null;
+    const payload = {
+      bunny_video_id: videoId,
+      updated_at: new Date().toISOString(),
+    };
+    if (Array.isArray(genres) && genres.length > 0) payload.genres = genres;
+    if (poster_url) payload.poster_url = poster_url;
+    if (typeof description === "string" && description.trim() !== "") {
+      payload.description = description.trim();
     }
-    return "";
+    if (typeof director === "string" && director.trim() !== "") {
+      payload.director = director.trim();
+    }
+
+    const r = await fetch(`${supabaseUrl}/rest/v1/movie_meta`, {
+      method: "POST",
+      headers: {
+        ...supabaseHeaders,
+        Prefer: "resolution=merge-duplicates,return=representation",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) return null;
+    const data = await r.json().catch(() => []);
+    return Array.isArray(data) ? data[0] : data;
   };
 
-  const buildPosterUrl = (videoId, extraPosterUrl = "") => {
-    const encodedId = encodeURIComponent(videoId);
-    const customPoster = sanitizeUrl(extraPosterUrl || posterOverrides[videoId] || "");
-    if (!customPoster) return `/api/thumbnail?id=${encodedId}`;
-    if (customPoster.startsWith("/")) return customPoster;
-    return `/api/thumbnail?id=${encodedId}&poster=${encodeURIComponent(customPoster)}`;
-  };
-
-  const mapVideo = (v, collectionMap, extraPosterUrl = "") => {
-    const colId = String(v?.collectionId || "").trim();
-    const genre = (colId && collectionMap.get(colId)) || "Бусад";
-    const customPoster = sanitizeUrl(extraPosterUrl || posterOverrides[v.guid] || "");
+  const mapVideo = (v, metaMap, extraPosterUrl = "") => {
+    const meta = metaMap.get(v.guid) || {};
+    const genres = normalizeGenres(meta.genres);
+    const primaryGenre = genres.length ? genres[0] : "Бусад";
+    const customPoster = sanitizeUrl(meta.poster_url || extraPosterUrl || "");
+    const encodedId = encodeURIComponent(v.guid);
 
     return {
       id: v.guid,
       bunny_video_id: v.guid,
-      collection_id: colId || null,
+      collection_id: v.collectionId || null,
       title: v.title || "",
       duration: v.length ? `${Math.round(v.length / 60)} мин` : "",
-      genre,
-      genres: genre === "Бусад" ? [] : [genre],
-      director: "",
+      genre: primaryGenre,
+      genres,
+      director: meta.director || "",
+      description: meta.description || "",
       video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${v.guid}`,
       custom_poster_url: customPoster,
-      poster_url: buildPosterUrl(v.guid, customPoster),
+      poster_url: customPoster || `/api/thumbnail?id=${encodedId}`,
       status: v.status,
     };
   };
 
   if (req.method === "GET") {
-    const [r, collectionMap] = await Promise.all([
-      fetch(`${bunnyBase}?page=1&itemsPerPage=100`, { headers: { AccessKey: apiKey } }),
-      fetchCollectionMap(),
+    const [r, metaMap] = await Promise.all([
+      fetch(`${bunnyBase}?page=1&itemsPerPage=100`, {
+        headers: { AccessKey: apiKey },
+      }),
+      fetchMetaMap(),
     ]);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return res.status(r.status).json(data);
     const items = Array.isArray(data.items) ? data.items : [];
-    return res.status(200).json(items.map((v) => mapVideo(v, collectionMap)));
+    return res.status(200).json(items.map((v) => mapVideo(v, metaMap)));
   }
 
   const adminKey = req.headers["x-admin-key"];
@@ -145,19 +144,14 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
-    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    const body =
+      typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const title = String(body.title || "").trim();
     const existingVideoId = String(body.bunny_video_id || "").trim();
-    const requestedGenre = Array.isArray(body.genres) && body.genres.length
-      ? String(body.genres[0] || "").trim()
-      : String(body.genre || "").trim();
+    const genres = normalizeGenres(body.genres || body.genre);
     const requestedPosterUrl = sanitizeUrl(body.poster_url || body.posterUrl || "");
-    const collectionMap = await fetchCollectionMap();
-
-    let collectionId = String(body.collection_id || body.collectionId || "").trim();
-    if (!collectionId && requestedGenre) {
-      collectionId = await ensureCollectionId(requestedGenre, collectionMap);
-    }
+    const description = String(body.description || body.storyline || "").trim();
+    const director = String(body.director || "").trim();
 
     if (existingVideoId) {
       const checkRes = await fetch(`${bunnyBase}/${encodeURIComponent(existingVideoId)}`, {
@@ -166,41 +160,65 @@ export default async function handler(req, res) {
       let videoData = await checkRes.json().catch(() => ({}));
       if (!checkRes.ok) return res.status(checkRes.status).json(videoData);
 
-      if (collectionId && videoData.collectionId !== collectionId) {
+      if (title && title !== videoData.title) {
         const updateRes = await fetch(`${bunnyBase}/${encodeURIComponent(existingVideoId)}`, {
           method: "POST",
           headers: { AccessKey: apiKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ collectionId, title: title || videoData.title || "" }),
+          body: JSON.stringify({ title }),
         });
         if (updateRes.ok) {
-          videoData = { ...videoData, collectionId };
+          videoData = { ...videoData, title };
         }
       }
 
-      return res.status(200).json(mapVideo(videoData, collectionMap, requestedPosterUrl));
+      const saved = await upsertMeta(existingVideoId, {
+        genres,
+        poster_url: requestedPosterUrl,
+        description,
+        director,
+      });
+      const metaMap = new Map();
+      if (saved) metaMap.set(existingVideoId, saved);
+      return res.status(200).json(mapVideo(videoData, metaMap, requestedPosterUrl));
     }
 
     if (!title) return res.status(400).json({ error: "title is required" });
 
-    const payload = collectionId ? { title, collectionId } : { title };
     const createRes = await fetch(bunnyBase, {
       method: "POST",
       headers: { AccessKey: apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ title }),
     });
     const created = await createRes.json().catch(() => ({}));
     if (!createRes.ok) return res.status(createRes.status).json(created);
 
-    return res.status(201).json(mapVideo(created, collectionMap, requestedPosterUrl));
+    const saved = await upsertMeta(created.guid, {
+      genres,
+      poster_url: requestedPosterUrl,
+      description,
+      director,
+    });
+    const metaMap = new Map();
+    if (saved) metaMap.set(created.guid, saved);
+    return res.status(201).json(mapVideo(created, metaMap, requestedPosterUrl));
   }
 
   if (req.method === "DELETE") {
     const id = String(req.query?.id || "").trim();
     if (!id) return res.status(400).json({ error: "id is required" });
+
     const delRes = await fetch(`${bunnyBase}/${encodeURIComponent(id)}`, {
       method: "DELETE",
       headers: { AccessKey: apiKey },
     });
+
+    if (supabaseUrl && serviceKey) {
+      await fetch(
+        `${supabaseUrl}/rest/v1/movie_meta?bunny_video_id=eq.${encodeURIComponent(id)}`,
+        { method: "DELETE", headers: supabaseHeaders }
+      ).catch(() => {});
+    }
+
     return res.status(delRes.status).end();
   }
 
