@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Кино үзэх — MNKINO</title>
   <style>
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body {
       margin: 0;
       background: #0b0d12;
@@ -23,6 +24,7 @@
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 16px;
+      flex-wrap: wrap;
     }
     .back {
       color: #fff;
@@ -45,6 +47,36 @@
       height: 100%;
       border: 0;
     }
+    .lock-box {
+      margin-top: 16px;
+      padding: 22px;
+      border-radius: 14px;
+      background: #141923;
+      border: 1px solid rgba(229, 9, 20, 0.45);
+      display: grid;
+      gap: 12px;
+    }
+    .lock-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button, .link-btn {
+      font: inherit;
+      color: #fff;
+      background: #1c2230;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    button.accent {
+      background: #e50914;
+      border-color: #e50914;
+    }
     .meta {
       margin-top: 18px;
     }
@@ -65,7 +97,7 @@
       <span id="statusText" style="color:#9ca3af;font-size:14px;"></span>
     </div>
 
-    <div class="player-box">
+    <div id="playerBox" class="player-box" hidden>
       <iframe
         id="bunnyFrame"
         src=""
@@ -73,6 +105,16 @@
         allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
         allowfullscreen
       ></iframe>
+    </div>
+
+    <div id="lockBox" class="lock-box" hidden>
+      <strong style="font-size:18px;">Энэ киног үзэхийн тулд эрх шаардлагатай</strong>
+      <p id="lockDesc" style="margin:0;color:#cbd5e1;"></p>
+      <div class="lock-actions">
+        <button id="buyMovieBtn" type="button" class="accent">4,500₮-өөр авах</button>
+        <a class="link-btn" href="plans.html">Багц авах (бүгд нээлттэй)</a>
+        <a id="loginLink" class="link-btn" href="login.html" hidden>Нэвтрэх</a>
+      </div>
     </div>
 
     <div class="meta">
@@ -83,34 +125,166 @@
 
   <script>
     const LIBRARY_ID = "857768";
+    const DEFAULT_MOVIE_PRICE = 4500;
+    const SESSION_KEY = "kinosan_member_v1";
+    const USERS_KEY = "kinosan_users_v1";
+    const MOVIES_KEY = "kinosan_shared_movies_v1";
+    const FINANCE_KEY = "kinosan_finance_v1";
+
     const params = new URLSearchParams(window.location.search);
     const videoId = (params.get("id") || "").trim();
     const queryTitle = (params.get("title") || "").trim();
 
+    const playerBox = document.getElementById("playerBox");
+    const lockBox = document.getElementById("lockBox");
+    const lockDesc = document.getElementById("lockDesc");
+    const buyMovieBtn = document.getElementById("buyMovieBtn");
+    const loginLink = document.getElementById("loginLink");
     const frame = document.getElementById("bunnyFrame");
     const titleEl = document.getElementById("movieTitle");
     const infoEl = document.getElementById("movieInfo");
     const statusEl = document.getElementById("statusText");
 
-    if (!videoId) {
-      titleEl.textContent = "Киноны ID олдсонгүй.";
-      statusEl.textContent = "Буцаад кино сонгоно уу.";
-    } else {
-      frame.src = `https://iframe.mediadelivery.net/embed/${LIBRARY_ID}/${encodeURIComponent(videoId)}?autoplay=false&preload=true`;
-      titleEl.textContent = queryTitle || "Кино";
-      statusEl.textContent = `ID: ${videoId}`;
+    function readJSON(key, fallback) {
+      try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
+    }
+    function writeJSON(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    }
+    const normalizeContact = c => String(c || "").replace(/\D/g, "");
 
+    function loadSession() {
+      const raw = readJSON(SESSION_KEY, {});
+      const users = readJSON(USERS_KEY, []);
+      const contact = raw.contact || null;
+      const user = contact ? users.find(u => normalizeContact(u.contact) === normalizeContact(contact)) : null;
+      return {
+        contact,
+        name: raw.name || user?.name || null,
+        expiresAt: Math.max(Number(raw.expiresAt || 0), Number(user?.expiresAt || 0)),
+        permanent: Boolean(raw.permanent || user?.permanent),
+        purchasedIds: [
+          ...new Set([
+            ...(Array.isArray(raw.purchasedIds) ? raw.purchasedIds : []),
+            ...(Array.isArray(user?.purchasedIds) ? user.purchasedIds : [])
+          ].map(String).filter(Boolean))
+        ]
+      };
+    }
+
+    let session = loadSession();
+    let currentMovie = { id: videoId, bunny_video_id: videoId, title: queryTitle || "Кино", price: DEFAULT_MOVIE_PRICE };
+
+    const getMoviePrice = m => {
+      const raw = Number(m?.price ?? m?.rentalPrice ?? m?.amount);
+      return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MOVIE_PRICE;
+    };
+
+    function hasAccessToMovie() {
+      if (!session.contact) return false;
+      const hasPass = Boolean(session.permanent) || Date.now() < Number(session.expiresAt || 0);
+      if (hasPass) return true;
+      const ids = new Set((session.purchasedIds || []).map(String));
+      return Boolean(videoId && ids.has(videoId));
+    }
+
+    function renderAccessState() {
+      if (!videoId) {
+        playerBox.hidden = true;
+        lockBox.hidden = true;
+        titleEl.textContent = "Киноны ID олдсонгүй.";
+        statusEl.textContent = "Буцаад кино сонгоно уу.";
+        return;
+      }
+
+      const price = getMoviePrice(currentMovie);
+      buyMovieBtn.textContent = `${price.toLocaleString()}₮-өөр авах`;
+
+      if (hasAccessToMovie()) {
+        lockBox.hidden = true;
+        playerBox.hidden = false;
+        const targetSrc = `https://iframe.mediadelivery.net/embed/${LIBRARY_ID}/${encodeURIComponent(videoId)}?autoplay=false&preload=true`;
+        if (frame.src !== targetSrc) frame.src = targetSrc;
+        statusEl.textContent = session.permanent || Date.now() < session.expiresAt
+          ? `Багц идэвхтэй · ID: ${videoId}`
+          : `Худалдаж авсан · ID: ${videoId}`;
+      } else {
+        playerBox.hidden = true;
+        frame.src = "";
+        lockBox.hidden = false;
+        loginLink.hidden = Boolean(session.contact);
+        lockDesc.textContent = session.contact
+          ? `Багцын эрхгүй тул "${currentMovie.title || "энэ кино"}"-г ${price.toLocaleString()}₮-өөр авч үзнэ үү.`
+          : `Эхлээд нэвтэрч, ${price.toLocaleString()}₮-өөр кино эсвэл багц авна уу.`;
+        statusEl.textContent = `Үнэ: ${price.toLocaleString()}₮`;
+      }
+    }
+
+    buyMovieBtn.addEventListener("click", () => {
+      if (!session.contact) {
+        window.location.href = "login.html";
+        return;
+      }
+      const price = getMoviePrice(currentMovie);
+      const ok = window.confirm(`"${currentMovie.title || "Кино"}" киног ${price.toLocaleString()}₮-өөр авах уу?`);
+      if (!ok) return;
+
+      session.purchasedIds = [...new Set([...(session.purchasedIds || []), videoId])];
+      writeJSON(SESSION_KEY, session);
+
+      const users = readJSON(USERS_KEY, []);
+      const idx = users.findIndex(u => normalizeContact(u.contact) === normalizeContact(session.contact));
+      if (idx >= 0) {
+        users[idx] = {
+          ...users[idx],
+          purchasedIds: [...new Set([...(users[idx].purchasedIds || []).map(String), videoId])]
+        };
+        writeJSON(USERS_KEY, users);
+      }
+
+      const logs = readJSON(FINANCE_KEY, []);
+      logs.unshift({
+        id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        type: "movie_purchase",
+        movieId: videoId,
+        movieTitle: currentMovie.title || "",
+        userContact: session.contact,
+        amount: price,
+        currency: "MNT",
+        createdAt: new Date().toISOString()
+      });
+      writeJSON(FINANCE_KEY, logs);
+
+      renderAccessState();
+    });
+
+    titleEl.textContent = queryTitle || "Кино";
+    renderAccessState();
+
+    const cached = readJSON(MOVIES_KEY, []);
+    if (Array.isArray(cached) && videoId) {
+      const foundCached = cached.find(m => String(m.id) === videoId || String(m.bunny_video_id) === videoId);
+      if (foundCached) {
+        currentMovie = { ...currentMovie, ...foundCached };
+        titleEl.textContent = foundCached.title || titleEl.textContent;
+        const parts = [foundCached.genre, foundCached.duration, foundCached.director].filter(Boolean);
+        infoEl.textContent = parts.join(" • ");
+        renderAccessState();
+      }
+    }
+
+    if (videoId) {
       fetch("/api/movies")
-        .then((r) => (r.ok ? r.json() : []))
-        .then((list) => {
+        .then(r => (r.ok ? r.json() : []))
+        .then(list => {
           if (!Array.isArray(list)) return;
-          const found = list.find(
-            (m) => String(m.id) === videoId || String(m.bunny_video_id) === videoId
-          );
+          const found = list.find(m => String(m.id) === videoId || String(m.bunny_video_id) === videoId);
           if (found) {
+            currentMovie = { ...currentMovie, ...found };
             titleEl.textContent = found.title || titleEl.textContent;
             const parts = [found.genre, found.duration, found.director].filter(Boolean);
             infoEl.textContent = parts.join(" • ");
+            renderAccessState();
           }
         })
         .catch(() => {});
