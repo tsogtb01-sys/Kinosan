@@ -3,6 +3,20 @@
   const MOVIES_KEY = "kinosan_shared_movies_v1";
   const page = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 
+  const GENRE_MAP = {
+    drama: "Drama",
+    "драм": "Drama",
+    action: "Action",
+    "тулаан": "Action",
+    "тулаант": "Action",
+    comedy: "Comedy",
+    "инээд": "Comedy",
+    "инээдмийн": "Comedy",
+    thriller: "Thriller",
+    "аймшиг": "Thriller",
+    "триллер": "Thriller",
+  };
+
   function safeReadJSON(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -15,8 +29,13 @@
   function readSession() {
     const s = safeReadJSON(SESSION_KEY, null);
     return s && typeof s === "object"
-      ? { contact: s.contact || null, name: s.name || null, expiresAt: Number(s.expiresAt || 0) }
-      : { contact: null, name: null, expiresAt: 0 };
+      ? {
+          contact: s.contact || null,
+          name: s.name || null,
+          expiresAt: Number(s.expiresAt || 0),
+          permanent: Boolean(s.permanent),
+        }
+      : { contact: null, name: null, expiresAt: 0, permanent: false };
   }
 
   function fmtPhone(contact) {
@@ -34,15 +53,24 @@
       .replace(/</g, "&lt;");
   }
 
+  function normalizeGenreLabel(raw) {
+    const clean = String(raw || "").trim();
+    if (!clean) return "";
+    return GENRE_MAP[clean.toLowerCase()] || clean;
+  }
+
   function getDynamicGenres() {
     const movies = safeReadJSON(MOVIES_KEY, []);
     if (!Array.isArray(movies)) return [];
     const seen = new Map();
     for (const m of movies) {
-      const g = String(m?.genre || "").trim();
-      if (!g) continue;
-      const key = g.toLowerCase();
-      if (!seen.has(key)) seen.set(key, g);
+      const items = Array.isArray(m?.genres) && m.genres.length ? m.genres : [m?.genre];
+      for (const item of items) {
+        const g = normalizeGenreLabel(item);
+        if (!g) continue;
+        const key = g.toLowerCase();
+        if (!seen.has(key)) seen.set(key, g);
+      }
     }
     return Array.from(seen.values());
   }
@@ -68,6 +96,7 @@
     .ks-prof-menu{position:absolute;top:calc(100% + 12px);right:0;width:268px;background:#12151c;border:1px solid rgba(255,255,255,.11);border-radius:18px;padding:12px;display:grid;gap:4px;box-shadow:0 22px 48px rgba(0,0,0,.72)}
     .ks-prof-head{display:flex;align-items:center;gap:12px;padding:8px 8px 14px;border-bottom:1px solid rgba(255,255,255,.11);margin-bottom:4px}
     .ks-av-lg{width:42px;height:42px;border-radius:999px;background:#e50914;color:#fff;font-weight:800;font-size:1.08rem;display:grid;place-items:center;flex-shrink:0}
+    .ks-pass-tag{display:inline-block;margin-top:4px;font-size:.74rem;font-weight:700;color:#86efac}
     .ks-p-item{width:100%;display:flex;align-items:center;gap:10px;background:transparent;border:none;border-radius:12px;padding:11px 12px;color:#f5f7fb;text-decoration:none;text-align:left;cursor:pointer;font-weight:600;font-size:.9rem}
     .ks-p-item:hover{background:rgba(255,255,255,.08)}
     .ks-div{height:1px;background:rgba(255,255,255,.11);margin:4px 0}
@@ -81,6 +110,14 @@
     const loggedIn = Boolean(session.contact);
     const label = session.name || session.contact || "Зочин";
     const initial = (String(label).trim()[0] || "G").toUpperCase();
+    const hasPass = loggedIn && (session.permanent || Date.now() < session.expiresAt);
+    const passLabel = !loggedIn
+      ? ""
+      : session.permanent
+        ? "Үүрдийн эрх"
+        : hasPass
+          ? `${new Date(session.expiresAt).toLocaleDateString("mn-MN")} хүртэл`
+          : "Эрх идэвхгүй";
     const dynamicGenres = getDynamicGenres();
     const genreLinks = (dynamicGenres.length ? dynamicGenres : ["Drama", "Action", "Comedy", "Thriller"])
       .map(g => `<a href="genre.html?genre=${encodeURIComponent(g)}">${escapeAttr(g)}</a>`)
@@ -111,6 +148,7 @@
               <div>
                 <div style="font-weight:800;">${escapeAttr(label)}</div>
                 <div style="color:#8f99ab;font-size:.82rem;">${escapeAttr(fmtPhone(session.contact))}</div>
+                ${loggedIn ? `<div class="ks-pass-tag">${escapeAttr(passLabel)}</div>` : ""}
               </div>
             </div>
             <a class="ks-p-item" href="plans.html">✨ Миний багц</a>
@@ -162,6 +200,7 @@
   }
 
   function mountOrSyncHeader() {
+    if (!document.body) return;
     const html = buildHeaderHTML();
     const existing = document.querySelector("header.ks-topbar") || document.querySelector("header");
     if (existing) existing.outerHTML = html;
@@ -169,7 +208,12 @@
     bindHeaderEvents();
   }
 
-  document.addEventListener("DOMContentLoaded", mountOrSyncHeader);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountOrSyncHeader);
+  } else {
+    mountOrSyncHeader();
+  }
+
   window.addEventListener("storage", e => {
     if (e.key === SESSION_KEY || e.key === MOVIES_KEY) {
       mountOrSyncHeader();
