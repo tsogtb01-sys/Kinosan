@@ -128,7 +128,7 @@ export default async function handler(req, res) {
     return { row: row || payload, error: null };
   };
 
-  const mapVideo = (v, metaMap, extraPosterUrl = "", extraGenres = []) => {
+  const mapVideo = (v, metaMap, extraPosterUrl = "", extraGenres = [], extraDirector = "") => {
     const meta = metaMap.get(v.guid) || {};
     const genres = normalizeGenres(
       Array.isArray(meta.genres) && meta.genres.length ? meta.genres : extraGenres
@@ -145,7 +145,7 @@ export default async function handler(req, res) {
       duration: v.length ? `${Math.round(v.length / 60)} мин` : "",
       genre: primaryGenre,
       genres,
-      director: meta.director || "",
+      director: meta.director || extraDirector || "",
       description: meta.description || "",
       video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${v.guid}`,
       custom_poster_url: customPoster,
@@ -208,7 +208,7 @@ export default async function handler(req, res) {
       });
       const metaMap = new Map();
       if (saved.row) metaMap.set(existingVideoId, saved.row);
-      const mapped = mapVideo(videoData, metaMap, requestedPosterUrl, genres);
+      const mapped = mapVideo(videoData, metaMap, requestedPosterUrl, genres, director);
       if (saved.error) mapped.meta_error = saved.error;
       return res.status(200).json(mapped);
     }
@@ -231,7 +231,7 @@ export default async function handler(req, res) {
     });
     const metaMap = new Map();
     if (saved.row) metaMap.set(created.guid, saved.row);
-    const mapped = mapVideo(created, metaMap, requestedPosterUrl, genres);
+    const mapped = mapVideo(created, metaMap, requestedPosterUrl, genres, director);
     if (saved.error) mapped.meta_error = saved.error;
     return res.status(201).json(mapped);
   }
