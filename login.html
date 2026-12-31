@@ -16,7 +16,7 @@
       --danger: #f87171;
       --border: rgba(255, 255, 255, 0.11);
     }
-- { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -457,10 +457,10 @@
         return;
       }
 
-      const user = { name, contact, pin: String(pinDigits), verified: true, expiresAt: 0 };
+      const user = { name, contact, pin: String(pinDigits), verified: true, expiresAt: 0, permanent: false };
       users.push(user);
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ contact, name, expiresAt: 0 }));
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ contact, name, expiresAt: 0, permanent: false }));
       showToast(`Бүртгэл амжилттай! Тавтай морил, ${name}.`);
       setTimeout(() => { window.location.href = "index.html"; }, 450);
     });
@@ -476,7 +476,12 @@
           : "PIN код буруу байна.";
         return;
       }
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ contact: normalizePhone(user.contact), name: user.name, expiresAt: user.expiresAt || 0 }));
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        contact: normalizePhone(user.contact),
+        name: user.name,
+        expiresAt: user.expiresAt || 0,
+        permanent: Boolean(user.permanent)
+      }));
       showToast(`Тавтай морил, ${user.name || contact}!`);
       setTimeout(() => { window.location.href = "index.html"; }, 450);
     });
