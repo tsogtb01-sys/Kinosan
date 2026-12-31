@@ -2,293 +2,389 @@
 <html lang="mn">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Кино үзэх — MNKINO</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MNKINO — Үзэх</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='28'%3EMK%3C/text%3E%3C/svg%3E" />
   <style>
-    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      --bg: #090b10;
+      --surface: #121620;
+      --card: #151923;
+      --text: #f5f7fb;
+      --muted: #9aa4b5;
+      --accent: #e50914;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body {
-      margin: 0;
-      background: #0b0d12;
-      color: #f3f4f6;
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100dvh;
+      overflow-x: hidden;
     }
-    .wrap {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 24px 16px 48px;
+
+    .topbar {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 40;
+      width: min(1280px, calc(100% - 28px)); display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 8px 14px; border-radius: 999px;
+      background: rgba(14, 17, 25, 0.88); backdrop-filter: blur(16px);
+      border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
-    .top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-      flex-wrap: wrap;
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; text-decoration: none; color: var(--text); padding-left: 4px; white-space: nowrap; }
+    .brand-badge { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 0.84rem; }
+    .nav-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .nav-links a {
+      color: var(--muted); text-decoration: none; font-size: 0.86rem; font-weight: 600;
+      padding: 6px 12px; border-radius: 999px; transition: 0.15s ease;
     }
-    .back {
-      color: #fff;
-      text-decoration: none;
-      background: #1c2230;
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-size: 14px;
+    .nav-links a:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
+    @media (max-width: 720px) { .nav-links { display: none; } }
+
+    button {
+      font: inherit; font-weight: 700; color: var(--text); background: var(--surface);
+      border: 1px solid var(--border); border-radius: 999px; padding: 9px 16px; cursor: pointer;
     }
-    .player-box {
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #000;
-      border-radius: 14px;
+    button.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary { background: #fff; border-color: #fff; color: #090b10; }
+
+    .hero-detail {
+      position: relative;
+      padding: 108px 6% 48px;
       overflow: hidden;
-      border: 1px solid #262e40;
+      border-bottom: 1px solid var(--border);
     }
-    .player-box iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
+    .backdrop-img {
+      position: absolute; inset: -24px;
+      background-size: cover; background-position: center;
+      filter: blur(22px) saturate(1.15);
+      opacity: 0.34; transform: scale(1.08); pointer-events: none;
     }
+    .hero-detail::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(9, 11, 16, 0.55) 0%, rgba(9, 11, 16, 0.96) 100%);
+      pointer-events: none;
+    }
+    .detail-inner {
+      position: relative; z-index: 2;
+      max-width: 1240px; margin: 0 auto;
+      display: grid; grid-template-columns: 230px 1fr 310px; gap: 28px; align-items: start;
+    }
+    @media (max-width: 1024px) { .detail-inner { grid-template-columns: 190px 1fr; } .info-card { grid-column: 1 / -1; } }
+    @media (max-width: 680px) { .detail-inner { grid-template-columns: 1fr; } .poster-box { max-width: 220px; } }
+
+    .poster-box {
+      aspect-ratio: 2 / 3; border-radius: 16px; overflow: hidden;
+      border: 1px solid var(--border); background: var(--card);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+    .poster-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .eyebrow { font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase; color: #fda4af; font-weight: 800; margin-bottom: 6px; }
+    .detail-meta h1 { font-size: clamp(1.8rem, 3.6vw, 2.9rem); line-height: 1.1; margin-bottom: 14px; }
+    .meta-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 0.9rem; color: var(--muted); }
+    .views-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #f59e0b; color: #090b10; font-weight: 800; font-size: 0.84rem;
+      padding: 3px 10px; border-radius: 8px;
+    }
+    .dot { opacity: 0.5; }
+    .storyline h2 { font-size: 1.08rem; margin-bottom: 6px; color: #fff; }
+    .storyline p { color: #d5dce8; font-size: 0.96rem; max-width: 68ch; }
+    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+
+    .info-card {
+      background: rgba(18, 22, 32, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: grid; gap: 12px;
+      backdrop-filter: blur(10px);
+    }
+    .info-row {
+      display: grid; grid-template-columns: 112px 1fr; gap: 10px;
+      padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-size: 0.88rem;
+    }
+    .info-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .info-label { color: var(--muted); font-weight: 600; }
+    .info-val { color: var(--text); font-weight: 700; text-align: right; }
+
+    main { max-width: 1240px; margin: 0 auto; padding: 32px 24px 80px; display: grid; gap: 28px; }
+    .player-shell {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; display: grid; gap: 12px;
+    }
+    .player-frame {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      border-radius: 12px; overflow: hidden; background: #000;
+    }
+    .player-frame iframe, .player-frame video { width: 100%; height: 100%; border: 0; display: block; }
     .lock-box {
-      margin-top: 16px;
-      padding: 22px;
-      border-radius: 14px;
-      background: #141923;
-      border: 1px solid rgba(229, 9, 20, 0.45);
-      display: grid;
-      gap: 12px;
+      position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+      padding: 24px; background: rgba(9, 11, 16, 0.92);
     }
-    .lock-actions {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    button, .link-btn {
-      font: inherit;
-      color: #fff;
-      background: #1c2230;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-size: 14px;
-      font-weight: 700;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    button.accent {
-      background: #e50914;
-      border-color: #e50914;
-    }
-    .meta {
-      margin-top: 18px;
-    }
-    .meta h1 {
-      margin: 0 0 8px;
-      font-size: 24px;
-    }
-    .meta p {
-      margin: 0;
-      color: #9ca3af;
+    .lock-box p { color: var(--muted); margin: 8px 0 16px; max-width: 420px; }
+
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; z-index: 80;
+      background: var(--card); border: 1px solid rgba(229, 9, 20, 0.55);
+      padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="top">
-      <a class="back" href="/index.html">← Нүүр хуудас руу буцах</a>
-      <span id="statusText" style="color:#9ca3af;font-size:14px;"></span>
-    </div>
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="brand-badge">MK</span><span>MNKINO</span></a>
+    <nav class="nav-links">
+      <a href="index.html">Нүүр</a>
+      <a href="genre.html">Жанр</a>
+      <a href="catalog.html">Каталог</a>
+      <a href="plans.html">Багц</a>
+      <a href="purchased.html">Миний авсан</a>
+    </nav>
+    <a href="index.html" style="text-decoration:none;"><button type="button">← Буцах</button></a>
+  </header>
 
-    <div id="playerBox" class="player-box" hidden>
-      <iframe
-        id="bunnyFrame"
-        src=""
-        loading="eager"
-        allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen"
-        allowfullscreen
-      ></iframe>
-    </div>
-
-    <div id="lockBox" class="lock-box" hidden>
-      <strong style="font-size:18px;">Энэ киног үзэхийн тулд эрх шаардлагатай</strong>
-      <p id="lockDesc" style="margin:0;color:#cbd5e1;"></p>
-      <div class="lock-actions">
-        <button id="buyMovieBtn" type="button" class="accent">4,500₮-өөр авах</button>
-        <a class="link-btn" href="plans.html">Багц авах (бүгд нээлттэй)</a>
-        <a id="loginLink" class="link-btn" href="login.html" hidden>Нэвтрэх</a>
+  <section class="hero-detail">
+    <div id="backdropImg" class="backdrop-img"></div>
+    <div class="detail-inner">
+      <div class="poster-box">
+        <img id="detailPoster" alt="Постер" />
       </div>
-    </div>
 
-    <div class="meta">
-      <h1 id="movieTitle">Кино ачааллаж байна...</h1>
-      <p id="movieInfo"></p>
+      <div class="detail-meta">
+        <div class="eyebrow">Featured Title</div>
+        <h1 id="detailTitle">Кино</h1>
+        <div class="meta-strip">
+          <span class="views-pill" id="detailViewsBadge">👁 0 үзэлт</span>
+          <span id="detailYear"></span>
+          <span class="dot">•</span>
+          <span id="detailDuration">—</span>
+          <span class="dot">•</span>
+          <span id="detailGenres">—</span>
+        </div>
+        <div class="storyline">
+          <h2>Storyline</h2>
+          <p id="detailDescription">Тайлбар оруулаагүй байна.</p>
+        </div>
+        <div class="cta-row">
+          <button type="button" class="accent" id="watchNowBtn">Тоглуулах</button>
+          <a href="plans.html" style="text-decoration:none;"><button type="button">Багц харах</button></a>
+        </div>
+      </div>
+
+      <aside class="info-card">
+        <div class="info-row"><span class="info-label">Release</span><span class="info-val" id="infoYear">—</span></div>
+        <div class="info-row"><span class="info-label">Runtime</span><span class="info-val" id="infoDuration">—</span></div>
+        <div class="info-row"><span class="info-label">Үзэлт</span><span class="info-val" id="infoViews">0 хүн</span></div>
+        <div class="info-row"><span class="info-label">Найруулагч</span><span class="info-val" id="infoDirector">—</span></div>
+        <div class="info-row"><span class="info-label">Genres</span><span class="info-val" id="infoGenres">—</span></div>
+      </aside>
     </div>
-  </div>
+  </section>
+
+  <main>
+    <section class="player-shell" id="playerSection">
+      <div class="player-frame" id="playerFrame">
+        <div class="lock-box" id="lockBox" hidden>
+          <div>
+            <h3 id="lockTitle">Энэ киног үзэхийн тулд эрх авна уу</h3>
+            <p id="lockDesc">Багцгүй бол кино бүр 4,500₮; багцтай бол бүх кино нээлттэй.</p>
+            <button type="button" class="accent" id="buyMovieBtn">Авах · 4,500₮</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
 
   <script>
-    const LIBRARY_ID = "857768";
     const DEFAULT_MOVIE_PRICE = 4500;
+    const MOVIES_API = "/api/movies";
     const SESSION_KEY = "kinosan_member_v1";
     const USERS_KEY = "kinosan_users_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const FINANCE_KEY = "kinosan_finance_v1";
 
-    const params = new URLSearchParams(window.location.search);
-    const videoId = (params.get("id") || "").trim();
-    const queryTitle = (params.get("title") || "").trim();
-
-    const playerBox = document.getElementById("playerBox");
-    const lockBox = document.getElementById("lockBox");
-    const lockDesc = document.getElementById("lockDesc");
-    const buyMovieBtn = document.getElementById("buyMovieBtn");
-    const loginLink = document.getElementById("loginLink");
-    const frame = document.getElementById("bunnyFrame");
-    const titleEl = document.getElementById("movieTitle");
-    const infoEl = document.getElementById("movieInfo");
-    const statusEl = document.getElementById("statusText");
-
-    function readJSON(key, fallback) {
-      try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
-    }
-    function writeJSON(key, value) {
-      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
-    }
-    const normalizeContact = c => String(c || "").replace(/\D/g, "");
+    const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
+    const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+    const normContact = c => String(c || "").replace(/\D/g, "");
 
     function loadSession() {
       const raw = readJSON(SESSION_KEY, {});
       const users = readJSON(USERS_KEY, []);
       const contact = raw.contact || null;
-      const user = contact ? users.find(u => normalizeContact(u.contact) === normalizeContact(contact)) : null;
+      const user = contact ? users.find(u => normContact(u.contact) === normContact(contact)) : null;
       return {
         contact,
         name: raw.name || user?.name || null,
         expiresAt: Math.max(Number(raw.expiresAt || 0), Number(user?.expiresAt || 0)),
         permanent: Boolean(raw.permanent || user?.permanent),
-        purchasedIds: [
-          ...new Set([
-            ...(Array.isArray(raw.purchasedIds) ? raw.purchasedIds : []),
-            ...(Array.isArray(user?.purchasedIds) ? user.purchasedIds : [])
-          ].map(String).filter(Boolean))
-        ]
+        purchasedIds: [...new Set([
+          ...(Array.isArray(raw.purchasedIds) ? raw.purchasedIds : []),
+          ...(Array.isArray(user?.purchasedIds) ? user.purchasedIds : [])
+        ].map(String).filter(Boolean))]
       };
     }
 
     let session = loadSession();
-    let currentMovie = { id: videoId, bunny_video_id: videoId, title: queryTitle || "Кино", price: DEFAULT_MOVIE_PRICE };
+    const params = new URLSearchParams(location.search);
+    const queryId = (params.get("id") || "").trim();
+    const queryTitle = (params.get("title") || "").trim();
 
-    const getMoviePrice = m => {
-      const raw = Number(m?.price ?? m?.rentalPrice ?? m?.amount);
-      return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MOVIE_PRICE;
+    const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
+    const getViews = m => {
+      const n = Number(String(m?.views ?? m?.view_count ?? m?.views_count ?? 0).replace(/[^\d.-]/g, ""));
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
     };
+    const getPrice = m => {
+      const n = Number(m?.price ?? m?.rentalPrice ?? m?.amount);
+      return Number.isFinite(n) && n > 0 ? n : DEFAULT_MOVIE_PRICE;
+    };
+    const hasPass = () => Boolean(session.contact) && (Boolean(session.permanent) || Date.now() < Number(session.expiresAt || 0));
+    const isPurchased = m => Boolean(session.contact && getVideoId(m) && new Set(session.purchasedIds).has(getVideoId(m)));
+    const canWatch = m => hasPass() || isPurchased(m);
 
-    function hasAccessToMovie() {
-      if (!session.contact) return false;
-      const hasPass = Boolean(session.permanent) || Date.now() < Number(session.expiresAt || 0);
-      if (hasPass) return true;
-      const ids = new Set((session.purchasedIds || []).map(String));
-      return Boolean(videoId && ids.has(videoId));
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.hidden = false;
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { el.hidden = true; }, 2800);
     }
 
-    function renderAccessState() {
-      if (!videoId) {
-        playerBox.hidden = true;
-        lockBox.hidden = true;
-        titleEl.textContent = "Киноны ID олдсонгүй.";
-        statusEl.textContent = "Буцаад кино сонгоно уу.";
-        return;
-      }
-
-      const price = getMoviePrice(currentMovie);
-      buyMovieBtn.textContent = `${price.toLocaleString()}₮-өөр авах`;
-
-      if (hasAccessToMovie()) {
-        lockBox.hidden = true;
-        playerBox.hidden = false;
-        const targetSrc = `https://iframe.mediadelivery.net/embed/${LIBRARY_ID}/${encodeURIComponent(videoId)}?autoplay=false&preload=true`;
-        if (frame.src !== targetSrc) frame.src = targetSrc;
-        statusEl.textContent = session.permanent || Date.now() < session.expiresAt
-          ? `Багц идэвхтэй · ID: ${videoId}`
-          : `Худалдаж авсан · ID: ${videoId}`;
-      } else {
-        playerBox.hidden = true;
-        frame.src = "";
-        lockBox.hidden = false;
-        loginLink.hidden = Boolean(session.contact);
-        lockDesc.textContent = session.contact
-          ? `Багцын эрхгүй тул "${currentMovie.title || "энэ кино"}"-г ${price.toLocaleString()}₮-өөр авч үзнэ үү.`
-          : `Эхлээд нэвтэрч, ${price.toLocaleString()}₮-өөр кино эсвэл багц авна уу.`;
-        statusEl.textContent = `Үнэ: ${price.toLocaleString()}₮`;
-      }
+    function getPoster(m) {
+      const vid = getVideoId(m);
+      return m?.custom_poster_url || m?.poster_url || m?.poster || (vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "");
     }
 
-    buyMovieBtn.addEventListener("click", () => {
-      if (!session.contact) {
-        window.location.href = "login.html";
-        return;
-      }
-      const price = getMoviePrice(currentMovie);
-      const ok = window.confirm(`"${currentMovie.title || "Кино"}" киног ${price.toLocaleString()}₮-өөр авах уу?`);
-      if (!ok) return;
+    function findMovie(list) {
+      return list.find(m => (queryId && getVideoId(m) === queryId) || (queryTitle && m.title === queryTitle))
+        || { id: queryId, bunny_video_id: queryId, title: queryTitle || "Кино" };
+    }
 
-      session.purchasedIds = [...new Set([...(session.purchasedIds || []), videoId])];
-      writeJSON(SESSION_KEY, session);
-
+    function syncAndRecord(movie, price) {
+      const vid = getVideoId(movie);
+      if (vid) session.purchasedIds = [...new Set([...session.purchasedIds, vid])];
+      saveJSON(SESSION_KEY, session);
       const users = readJSON(USERS_KEY, []);
-      const idx = users.findIndex(u => normalizeContact(u.contact) === normalizeContact(session.contact));
+      const idx = users.findIndex(u => normContact(u.contact) === normContact(session.contact));
       if (idx >= 0) {
-        users[idx] = {
-          ...users[idx],
-          purchasedIds: [...new Set([...(users[idx].purchasedIds || []).map(String), videoId])]
-        };
-        writeJSON(USERS_KEY, users);
+        users[idx].purchasedIds = [...new Set([...(users[idx].purchasedIds || []).map(String), ...session.purchasedIds])];
+        saveJSON(USERS_KEY, users);
       }
-
       const logs = readJSON(FINANCE_KEY, []);
       logs.unshift({
         id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         type: "movie_purchase",
-        movieId: videoId,
-        movieTitle: currentMovie.title || "",
+        movieId: vid,
+        movieTitle: movie.title || "",
         userContact: session.contact,
         amount: price,
         currency: "MNT",
         createdAt: new Date().toISOString()
       });
-      writeJSON(FINANCE_KEY, logs);
+      saveJSON(FINANCE_KEY, logs);
+    }
 
-      renderAccessState();
-    });
+    function renderMovie(movie) {
+      const vid = getVideoId(movie);
+      const views = getViews(movie);
+      const price = getPrice(movie);
+      const genres = Array.isArray(movie.genres) && movie.genres.length ? movie.genres.join(", ") : (movie.genre || "—");
+      const poster = getPoster(movie);
 
-    titleEl.textContent = queryTitle || "Кино";
-    renderAccessState();
+      document.title = `MNKINO — ${movie.title || "Үзэх"}`;
+      document.getElementById("detailTitle").textContent = movie.title || "Кино";
+      document.getElementById("detailViewsBadge").textContent = `👁 ${views.toLocaleString("mn-MN")} үзэлт`;
+      document.getElementById("detailYear").textContent = movie.year || "";
+      document.getElementById("detailDuration").textContent = movie.duration || "—";
+      document.getElementById("detailGenres").textContent = genres;
+      document.getElementById("detailDescription").textContent = movie.description || movie.storyline || "Тайлбар оруулаагүй байна.";
 
-    const cached = readJSON(MOVIES_KEY, []);
-    if (Array.isArray(cached) && videoId) {
-      const foundCached = cached.find(m => String(m.id) === videoId || String(m.bunny_video_id) === videoId);
-      if (foundCached) {
-        currentMovie = { ...currentMovie, ...foundCached };
-        titleEl.textContent = foundCached.title || titleEl.textContent;
-        const parts = [foundCached.genre, foundCached.duration, foundCached.director].filter(Boolean);
-        infoEl.textContent = parts.join(" • ");
-        renderAccessState();
+      document.getElementById("infoYear").textContent = movie.year || "—";
+      document.getElementById("infoDuration").textContent = movie.duration || "—";
+      document.getElementById("infoViews").textContent = `${views.toLocaleString("mn-MN")} хүн`;
+      document.getElementById("infoDirector").textContent = movie.director || "—";
+      document.getElementById("infoGenres").textContent = genres;
+
+      const posterEl = document.getElementById("detailPoster");
+      const backdropEl = document.getElementById("backdropImg");
+      if (poster) {
+        posterEl.src = poster;
+        backdropEl.style.backgroundImage = `url("${poster.replace(/"/g, "%22")}")`;
+      }
+
+      const unlocked = canWatch(movie);
+      const lockBox = document.getElementById("lockBox");
+      const buyBtn = document.getElementById("buyMovieBtn");
+      const watchBtn = document.getElementById("watchNowBtn");
+
+      buyBtn.textContent = `Авах · ${price.toLocaleString()}₮`;
+      watchBtn.textContent = unlocked ? "Тоглуулах" : `Авах · ${price.toLocaleString()}₮`;
+
+      const frame = document.getElementById("playerFrame");
+      frame.querySelectorAll("iframe, video").forEach(el => el.remove());
+
+      if (!unlocked) {
+        lockBox.hidden = false;
+        return;
+      }
+      lockBox.hidden = true;
+
+      const embedUrl = movie.video_url || (vid ? `https://iframe.mediadelivery.net/embed/571618/${encodeURIComponent(vid)}` : "");
+      if (embedUrl && embedUrl.includes("iframe.mediadelivery.net")) {
+        const iframe = document.createElement("iframe");
+        iframe.src = embedUrl;
+        iframe.allow = "accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen";
+        iframe.allowFullscreen = true;
+        frame.prepend(iframe);
+      } else if (movie.video_url) {
+        const video = document.createElement("video");
+        video.src = movie.video_url;
+        video.controls = true;
+        video.playsInline = true;
+        frame.prepend(video);
       }
     }
 
-    if (videoId) {
-      fetch("/api/movies")
-        .then(r => (r.ok ? r.json() : []))
-        .then(list => {
-          if (!Array.isArray(list)) return;
-          const found = list.find(m => String(m.id) === videoId || String(m.bunny_video_id) === videoId);
-          if (found) {
-            currentMovie = { ...currentMovie, ...found };
-            titleEl.textContent = found.title || titleEl.textContent;
-            const parts = [found.genre, found.duration, found.director].filter(Boolean);
-            infoEl.textContent = parts.join(" • ");
-            renderAccessState();
-          }
-        })
-        .catch(() => {});
-    }
+    let currentMovie = findMovie(readJSON(MOVIES_KEY, []));
+    renderMovie(currentMovie);
+
+    document.getElementById("watchNowBtn").addEventListener("click", () => {
+      if (canWatch(currentMovie)) {
+        document.getElementById("playerSection").scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      document.getElementById("buyMovieBtn").click();
+    });
+
+    document.getElementById("buyMovieBtn").addEventListener("click", () => {
+      if (!session.contact) {
+        showToast("Эхлээд нэвтэрнэ үү.");
+        location.href = "login.html";
+        return;
+      }
+      const price = getPrice(currentMovie);
+      if (!confirm(`"${currentMovie.title}" киног ${price.toLocaleString()}₮-өөр авах уу?`)) return;
+      syncAndRecord(currentMovie, price);
+      renderMovie(currentMovie);
+      showToast("Эрх идэвхжлээ.");
+    });
+
+    (async () => {
+      try {
+        const res = await fetch(MOVIES_API, { cache: "no-store" });
+        if (!res.ok) return;
+        const list = await res.json();
+        if (!Array.isArray(list)) return;
+        saveJSON(MOVIES_KEY, list);
+        currentMovie = findMovie(list);
+        renderMovie(currentMovie);
+      } catch {}
+    })();
   </script>
 </body>
 </html>
