@@ -114,10 +114,13 @@
       drama: "Drama",
       "драм": "Drama",
       action: "Action",
+      "тулаан": "Action",
       "тулаант": "Action",
       comedy: "Comedy",
+      "инээд": "Comedy",
       "инээдмийн": "Comedy",
       thriller: "Thriller",
+      "аймшиг": "Thriller",
       "триллер": "Thriller"
     };
     const SESSION_KEY = "kinosan_member_v1";
@@ -156,7 +159,6 @@
       return normalized.length ? normalized : ["Бусад"];
     }
 
-    const normalizeGenre = movieOrInput => normalizeGenres(movieOrInput)[0] || "Бусад";
     const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
     const escapeAttr = s => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
@@ -165,11 +167,7 @@
       const custom = String(movie?.custom_poster_url || "").trim();
       const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
 
-      if (custom && /^https?:\/\//i.test(custom)) {
-        return vid
-          ? `/api/thumbnail?id=${encodeURIComponent(vid)}&poster=${encodeURIComponent(custom)}`
-          : custom;
-      }
+      if (custom && /^https?:\/\//i.test(custom)) return custom;
       if (rawPoster) return rawPoster;
       return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
     }
@@ -282,7 +280,7 @@
     document.getElementById("sections").addEventListener("click", e => {
       const btn = e.target.closest("[data-watch-title]");
       if (!btn) return;
-      if (active) {
+      if (hasAccess()) {
         const id = btn.dataset.watchId || "";
         const title = btn.dataset.watchTitle || "";
         if (!id) { showToast("Видео ID олдсонгүй."); return; }
