@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='28'%3EMK%3C/text%3E%3C/svg%3E" />
   <style>
     :root { --bg: #090b10; --surface: #121620; --card: #171c28; --text: #f5f7fb; --muted: #9aa4b5; --accent: #e50914; --border: rgba(255,255,255,0.11); }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; }
     .topbar { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 40; width: min(1240px, calc(100% - 28px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 999px; background: rgba(14,17,25,0.84); backdrop-filter: blur(16px); border: 1px solid var(--border); box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
@@ -40,7 +40,11 @@
     main { max-width: 1280px; margin: 0 auto; padding: 116px 24px 80px; display: grid; gap: 24px; }
     .head h1 { font-size: 2rem; line-height: 1.15; }
     .head p { color: var(--muted); font-size: 0.92rem; margin-top: 6px; }
-    .empty-state { min-height: 48vh; display: grid; place-items: center; text-align: center; padding: 36px 16px; }
+    .pass-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 20px; border-radius: 16px; background: rgba(34,197,94,0.09); border: 1px solid rgba(34,197,94,0.35); }
+    .pass-banner strong { display: block; font-size: 0.98rem; color: #bbf7d0; }
+    .pass-banner span { font-size: 0.86rem; color: var(--muted); }
+    .pass-banner a { text-decoration: none; }
+    .empty-state { min-height: 44vh; display: grid; place-items: center; text-align: center; padding: 36px 16px; }
     .empty-inner { display: grid; gap: 14px; justify-items: center; max-width: 420px; }
     .empty-icon { width: 58px; height: 58px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); display: grid; place-items: center; color: var(--muted); }
     .empty-inner h2 { font-size: 1.25rem; }
@@ -131,12 +135,21 @@
       <h1>Миний авсан</h1>
       <p id="subText">Худалдаж авсан контент байхгүй байна</p>
     </div>
+    <div id="passBanner" class="pass-banner" hidden>
+      <div>
+        <strong id="passTitle">Багц идэвхтэй байна</strong>
+        <span id="passDesc">Сайтын бүх киног нэмэлт төлбөргүйгээр үзэх эрхтэй.</span>
+      </div>
+      <a href="catalog.html"><button type="button" class="primary">Бүх кино үзэх</button></a>
+    </div>
     <div id="content"></div>
   </main>
   <div id="toast" class="toast" hidden></div>
 
   <script>
     const SESSION_KEY = "kinosan_member_v1";
+    const USERS_KEY = "kinosan_users_v1";
+    const MOVIES_KEY = "kinosan_shared_movies_v1";
     const PURCHASED_KEY = "kinosan_purchased_v1";
     const GRADIENTS = {
       Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
@@ -150,9 +163,31 @@
     function escapeHtml(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
     function showToast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600); }
     function formatContact(c) { if (!c) return ""; const d = c.replace(/^\+976/, "").replace(/\D/g, ""); return c.startsWith("+976") && d.length === 8 ? `+976 ${d.slice(0,4)} ${d.slice(4)}` : c; }
+    const normalizeContact = c => String(c || "").replace(/\D/g, "");
+    const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
 
-    const session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
+    const rawSession = readJSON(SESSION_KEY, {});
+    const users = readJSON(USERS_KEY, []);
+    const movies = readJSON(MOVIES_KEY, []);
+    const contact = rawSession.contact || null;
+    const matchedUser = contact ? users.find(u => normalizeContact(u.contact) === normalizeContact(contact)) : null;
+
+    const session = {
+      contact,
+      name: rawSession.name || matchedUser?.name || null,
+      expiresAt: Math.max(Number(rawSession.expiresAt || 0), Number(matchedUser?.expiresAt || 0)),
+      permanent: Boolean(rawSession.permanent || matchedUser?.permanent),
+      purchasedIds: [
+        ...new Set([
+          ...(Array.isArray(rawSession.purchasedIds) ? rawSession.purchasedIds : []),
+          ...(Array.isArray(matchedUser?.purchasedIds) ? matchedUser.purchasedIds : [])
+        ].map(String).filter(Boolean))
+      ]
+    };
+
     const loggedIn = Boolean(session.contact);
+    const hasPass = loggedIn && (session.permanent || Date.now() < session.expiresAt);
+
     document.getElementById("authLink").hidden = loggedIn;
     document.getElementById("profileBtn").hidden = !loggedIn;
     const label = session.name || session.contact || "Зочин";
@@ -163,28 +198,68 @@
     document.getElementById("profileName").textContent = label;
     document.getElementById("profilePhone").textContent = formatContact(session.contact);
 
-    const allPurchased = readJSON(PURCHASED_KEY, {});
-    const myItems = loggedIn && Array.isArray(allPurchased[session.contact]) ? allPurchased[session.contact] : [];
+    const passBanner = document.getElementById("passBanner");
+    if (hasPass) {
+      passBanner.hidden = false;
+      document.getElementById("passTitle").textContent = session.permanent ? "Үүрдийн багц идэвхтэй байна" : "Хугацаат багц идэвхтэй байна";
+      document.getElementById("passDesc").textContent = session.permanent
+        ? "Бүх киног нэмэлт төлбөргүйгээр үзэх эрхтэй."
+        : `Хүчинтэй хугацаа: ${new Date(session.expiresAt).toLocaleString("mn-MN")}`;
+    }
+
+    const allPurchasedMap = readJSON(PURCHASED_KEY, {});
+    const userKey = Object.keys(allPurchasedMap).find(k => normalizeContact(k) === normalizeContact(session.contact)) || session.contact;
+    const storedItems = loggedIn && userKey && Array.isArray(allPurchasedMap[userKey]) ? allPurchasedMap[userKey] : [];
+
+    const byId = new Map();
+    for (const m of (Array.isArray(movies) ? movies : [])) {
+      const vid = getVideoId(m);
+      if (vid) byId.set(vid, m);
+    }
+
+    const mergedItems = [];
+    const seenIds = new Set();
+
+    for (const item of storedItems) {
+      const vid = getVideoId(item);
+      const catalogMovie = vid ? byId.get(vid) : null;
+      const merged = { ...(catalogMovie || {}), ...item };
+      const key = vid || merged.title;
+      if (key && !seenIds.has(key)) {
+        seenIds.add(key);
+        mergedItems.push(merged);
+      }
+    }
+
+    for (const pid of session.purchasedIds) {
+      if (seenIds.has(pid)) continue;
+      seenIds.add(pid);
+      const catalogMovie = byId.get(pid);
+      mergedItems.push(catalogMovie || { id: pid, bunny_video_id: pid, title: `Кино #${pid}`, genre: "Кино" });
+    }
+
     const container = document.getElementById("content");
 
-    if (!myItems.length) {
-      document.getElementById("subText").textContent = "Худалдаж авсан контент байхгүй байна";
+    if (!mergedItems.length) {
+      document.getElementById("subText").textContent = hasPass
+        ? "Тусдаа худалдаж авсан кино байхгүй (багцаар бүгд нээлттэй)"
+        : "Худалдаж авсан контент байхгүй байна";
       container.innerHTML = `
         <div class="empty-state">
           <div class="empty-inner">
             <div class="empty-icon">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/></svg>
             </div>
-            <h2>Худалдаж авсан контент байхгүй байна</h2>
-            <p>Үнэтэй кинонуудыг нэг удаа худалдаж аваад дуртай үедээ үзээрэй</p>
-            <a href="catalog.html"><button class="primary">Контент үзэх</button></a>
+            <h2>${hasPass ? "Тусдаа авсан кино байхгүй байна" : "Худалдаж авсан контент байхгүй байна"}</h2>
+            <p>${hasPass ? "Таны багц идэвхтэй тул бүх киног шууд үзэх боломжтой." : "Кино бүрийг 4,500₮-өөр худалдаж авах эсвэл багц авч үзээрэй."}</p>
+            <a href="${hasPass ? "catalog.html" : "plans.html"}"><button class="primary">${hasPass ? "Контент үзэх" : "Багц харах"}</button></a>
           </div>
         </div>
       `;
     } else {
-      document.getElementById("subText").textContent = `Нийт ${myItems.length} контент худалдаж авсан байна.`;
-      container.innerHTML = `<div class="grid-6">${myItems.map(m => {
-        const videoId = String(m.bunny_video_id || m.video_id || m.id || "").trim();
+      document.getElementById("subText").textContent = `Нийт ${mergedItems.length} контент худалдаж авсан байна.`;
+      container.innerHTML = `<div class="grid-6">${mergedItems.map(m => {
+        const videoId = getVideoId(m);
         return `
         <article class="movie-card">
           <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Drama}">
