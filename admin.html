@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex,nofollow" />
-  <title>MNKINO</title>
+  <title>MNKINO — Админ</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='28'%3EMK%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@latest/dist/tus.min.js"></script>
   <style>
@@ -275,10 +275,13 @@
       drama: "Drama",
       "драм": "Drama",
       action: "Action",
+      "тулаан": "Action",
       "тулаант": "Action",
       comedy: "Comedy",
+      "инээд": "Comedy",
       "инээдмийн": "Comedy",
       thriller: "Thriller",
+      "аймшиг": "Thriller",
       "триллер": "Thriller",
     };
 
@@ -343,53 +346,30 @@
       if (!file) return "";
       const adminKey = getAdminApiKey();
       if (!adminKey) throw new Error("ADMIN_API_KEY оруулаагүй байна.");
-
       const dataUrl = await fileToDataUrl(file);
       const res = await fetch(UPLOAD_POSTER_API, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-admin-key": adminKey,
-        },
-        body: JSON.stringify({
-          bunny_video_id: bunnyVideoId || "poster",
-          dataUrl,
-        }),
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify({ bunny_video_id: bunnyVideoId || "poster", dataUrl }),
       });
-      if (res.status === 401) {
-        sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
-        throw new Error("ADMIN_API_KEY буруу байна.");
-      }
+      if (res.status === 401) { sessionStorage.removeItem(ADMIN_API_KEY_STORAGE); throw new Error("ADMIN_API_KEY буруу байна."); }
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.poster_url) {
-        throw new Error(data.error || `Постер хуулахад алдаа гарлаа (${res.status})`);
-      }
+      if (!res.ok || !data.poster_url) throw new Error(data.error || `Постер хуулахад алдаа (${res.status})`);
       return data.poster_url;
     }
 
     async function apiUploadVideoTus(file, title, onProgress) {
-      if (typeof tus === "undefined" || !tus.Upload) {
-        throw new Error("tus-js-client ачаалагдсангүй.");
-      }
+      if (typeof tus === "undefined" || !tus.Upload) throw new Error("tus-js-client ачаалагдсангүй.");
       const adminKey = getAdminApiKey();
       if (!adminKey) throw new Error("ADMIN_API_KEY оруулаагүй байна.");
-
       const initRes = await fetch(CREATE_UPLOAD_API, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-admin-key": adminKey,
-        },
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
         body: JSON.stringify({ title }),
       });
-      if (initRes.status === 401) {
-        sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
-        throw new Error("ADMIN_API_KEY буруу байна.");
-      }
+      if (initRes.status === 401) { sessionStorage.removeItem(ADMIN_API_KEY_STORAGE); throw new Error("ADMIN_API_KEY буруу байна."); }
       const creds = await initRes.json().catch(() => ({}));
-      if (!initRes.ok || !creds.videoId) {
-        throw new Error(creds.error || `Create upload алдаа (${initRes.status})`);
-      }
+      if (!initRes.ok || !creds.videoId) throw new Error(creds.error || `Create upload алдаа (${initRes.status})`);
 
       await new Promise((resolve, reject) => {
         const upload = new tus.Upload(file, {
@@ -401,14 +381,9 @@
             VideoId: creds.videoId,
             LibraryId: String(creds.libraryId),
           },
-          metadata: {
-            filetype: file.type || "video/mp4",
-            title,
-          },
+          metadata: { filetype: file.type || "video/mp4", title },
           onError: reject,
-          onProgress: (uploaded, total) => {
-            if (onProgress && total) onProgress(Math.round((uploaded / total) * 100));
-          },
+          onProgress: (u, t) => { if (onProgress && t) onProgress(Math.round((u / t) * 100)); },
           onSuccess: resolve,
         });
         upload.start();
@@ -432,10 +407,7 @@
       const adminKey = getAdminApiKey();
       const res = await fetch(MOVIES_API, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-admin-key": adminKey,
-        },
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
         body: JSON.stringify(payload),
       });
       if (res.status === 401) sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
@@ -542,7 +514,9 @@
 
     document.getElementById("adminsBody").addEventListener("click", e => {
       if (!isSuperAdmin()) return;
-      const idx = Number(e.target.dataset.delAdmin);
+      const btn = e.target.closest("[data-del-admin]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.delAdmin);
       if (Number.isNaN(idx)) return;
       const admins = getAdmins();
       const target = admins[idx];
@@ -610,15 +584,17 @@
     function renderUsers() {
       const users = readJSON(USERS_KEY, []);
       const now = Date.now();
+      const isActive = u => Boolean(u?.permanent) || (Number(u?.expiresAt) || 0) > now;
       document.getElementById("statUsers").textContent = users.length;
-      document.getElementById("statActive").textContent = users.filter(u => (u.expiresAt || 0) > now).length;
+      document.getElementById("statActive").textContent = users.filter(isActive).length;
       const qRaw = document.getElementById("userSearchInput").value.trim().toLowerCase();
       const qDigits = digitsOnly(qRaw);
       const filtered = users.map((user, idx) => ({ user, idx })).filter(({ user }) => !qRaw || String(user.name || "").toLowerCase().includes(qRaw) || (qDigits ? digitsOnly(user.contact).includes(qDigits) : String(user.contact || "").toLowerCase().includes(qRaw)));
       document.getElementById("usersBody").innerHTML = filtered.length
         ? filtered.map(({ user: u, idx }) => {
-            const active = (u.expiresAt || 0) > now;
-            return `<tr><td><strong>${escAttr(u.name || "—")}</strong></td><td>${escAttr(u.contact || "—")}</td><td>${escAttr(u.pin || "—")}</td><td><span class="badge ${active ? "active" : ""}">${active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй"}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" class="revoke" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
+            const active = isActive(u);
+            const statusText = u.permanent ? "Үүрдийн эрх" : (active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй");
+            return `<tr><td><strong>${escAttr(u.name || "—")}</strong></td><td>${escAttr(u.contact || "—")}</td><td>${escAttr(u.pin || "—")}</td><td><span class="badge ${active ? "active" : ""}">${statusText}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" class="revoke" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
           }).join("")
         : `<tr><td colspan="5" style="color:var(--muted);">Хэрэглэгч байхгүй.</td></tr>`;
     }
@@ -643,9 +619,9 @@
             const videoUrl = m.video_url || m.videoUrl || "";
             const fileName = m.file_name || m.fileName || "";
             const mediaId = m.media_id || m.mediaId || "";
-            const poster = m.poster_url || m.poster || "";
+            const poster = m.custom_poster_url || m.poster_url || m.poster || "";
             const srcLabel = m.bunny_video_id ? "Bunny Stream" : (videoUrl ? "URL" : (fileName || "—"));
-            const canPlay = Boolean(videoUrl || mediaId);
+            const canPlay = Boolean(m.bunny_video_id || videoUrl || mediaId);
             const posterCell = poster
               ? `<img class="thumb-poster" src="${escAttr(poster)}" alt="${escAttr(m.title || "")}" />`
               : `<span class="badge">—</span>`;
@@ -660,7 +636,10 @@
     function syncSessionForUser(user) {
       const session = readJSON(SESSION_KEY, null);
       if (session && digitsOnly(session.contact) === digitsOnly(user.contact)) {
-        session.expiresAt = user.expiresAt || 0; session.name = user.name; saveJSON(SESSION_KEY, session);
+        session.expiresAt = user.expiresAt || 0;
+        session.permanent = Boolean(user.permanent);
+        session.name = user.name;
+        saveJSON(SESSION_KEY, session);
       }
     }
 
@@ -712,8 +691,11 @@
 
     document.getElementById("usersBody").addEventListener("click", e => {
       const users = readJSON(USERS_KEY, []);
-      if (e.target.dataset.extend !== undefined) {
-        const idx = Number(e.target.dataset.extend);
+      const extBtn = e.target.closest("[data-extend]");
+      const revBtn = e.target.closest("[data-revoke]");
+      const delBtn = e.target.closest("[data-del-user]");
+      if (extBtn) {
+        const idx = Number(extBtn.dataset.extend);
         const u = users[idx];
         if (!u) return;
         const base = Math.max(Date.now(), Number(u.expiresAt || 0));
@@ -724,17 +706,18 @@
         renderUsers();
         renderFinanceAndChart();
         showToast("+30 хоног сунгалаа.");
-      } else if (e.target.dataset.revoke !== undefined) {
-        const idx = Number(e.target.dataset.revoke);
+      } else if (revBtn) {
+        const idx = Number(revBtn.dataset.revoke);
         const u = users[idx];
         if (!u) return;
         u.expiresAt = 0;
+        u.permanent = false;
         saveJSON(USERS_KEY, users);
         syncSessionForUser(u);
         renderUsers();
         showToast("Багц цуцаллаа.");
-      } else if (e.target.dataset.delUser !== undefined) {
-        const idx = Number(e.target.dataset.delUser);
+      } else if (delBtn) {
+        const idx = Number(delBtn.dataset.delUser);
         const u = users[idx];
         if (!u || !confirm(`${u.contact || u.name} хэрэглэгчийг устгах уу?`)) return;
         users.splice(idx, 1);
@@ -781,6 +764,7 @@
           genre,
           genres,
           director: document.getElementById("mDirector").value.trim(),
+          custom_poster_url: posterUrl,
           poster_url: posterUrl,
           video_url: videoUrl,
           bunny_video_id: bunnyVideoId || undefined,
@@ -810,10 +794,14 @@
     });
 
     document.getElementById("moviesBody").addEventListener("click", async e => {
-      const playIdx = e.target.dataset.playIdx;
-      if (playIdx !== undefined) {
-        const movie = cachedMovies[Number(playIdx)];
+      const playBtn = e.target.closest("[data-play-idx]");
+      if (playBtn) {
+        const movie = cachedMovies[Number(playBtn.dataset.playIdx)];
         if (!movie) return;
+        if (movie.bunny_video_id) {
+          window.open(`watch.html?id=${encodeURIComponent(movie.bunny_video_id)}&title=${encodeURIComponent(movie.title || "Кино")}`, "_blank", "noopener,noreferrer");
+          return;
+        }
         const player = document.getElementById("videoPlayer");
         document.getElementById("playerTitle").textContent = movie.title || "Кино";
         if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
@@ -831,12 +819,13 @@
         return;
       }
 
-      const delId = e.target.dataset.delId;
-      if (delId !== undefined) {
-        const movie = cachedMovies[Number(e.target.dataset.delMovie)];
+      const delBtn = e.target.closest("[data-del-movie]");
+      if (delBtn) {
+        const movie = cachedMovies[Number(delBtn.dataset.delMovie)];
+        const delId = delBtn.dataset.delId || movie?.id || "";
         if (!confirm(`${movie?.title || "Кино"} устгах уу?`)) return;
         try {
-          await apiRemoveMovie(delId || movie?.id || "");
+          await apiRemoveMovie(delId);
           await renderMovies();
           showToast("Кино устгагдлаа.");
         } catch (err) {
