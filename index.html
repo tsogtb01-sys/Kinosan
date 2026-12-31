@@ -256,13 +256,13 @@
     function safeReadJSON(key, fallback) {
       try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
     }
-    let session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
+    let session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
     let cachedMovies = safeReadJSON(MOVIES_KEY, []);
     let toastTimer = null;
 
     const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
     const getMovies = () => (Array.isArray(cachedMovies) ? cachedMovies.filter(m => m && m.title) : []);
-    const hasAccess = () => Boolean(session.contact) && Date.now() < (session.expiresAt || 0);
+    const hasAccess = () => Boolean(session.contact) && (Boolean(session.permanent) || Date.now() < (session.expiresAt || 0));
     const saveSession = () => { try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch {} };
     const escapeAttr = s => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
@@ -500,7 +500,7 @@
     });
 
     document.getElementById("focusSearchLink").addEventListener("click", () => setTimeout(() => document.getElementById("searchInput").focus(), 120));
-    document.getElementById("logoutBtn").addEventListener("click", () => { session = { contact: null, name: null, expiresAt: 0 }; saveSession(); render(); showToast("Системээс гарлаа."); });
+    document.getElementById("logoutBtn").addEventListener("click", () => { session = { contact: null, name: null, expiresAt: 0, permanent: false }; saveSession(); render(); showToast("Системээс гарлаа."); });
     document.getElementById("searchInput").addEventListener("input", renderGenreRows);
     document.getElementById("genreSelect").addEventListener("change", renderGenreRows);
     document.getElementById("genreRows").addEventListener("click", e => {
@@ -519,7 +519,7 @@
 
     window.addEventListener("storage", e => {
       if (e.key === MOVIES_KEY) { cachedMovies = safeReadJSON(MOVIES_KEY, []); buildCollage(); renderGenreRows(); }
-      if (e.key === SESSION_KEY) { session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 }); render(); }
+      if (e.key === SESSION_KEY) { session = safeReadJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false }); render(); }
     });
 
     render();
