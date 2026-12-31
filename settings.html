@@ -16,7 +16,7 @@
       --danger: #f87171;
       --border: rgba(255, 255, 255, 0.11);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -202,7 +202,6 @@
       </aside>
 
       <div class="stack">
-        <!-- Profile tab -->
         <section id="tab-profile" class="stack">
           <form id="profileForm" class="panel">
             <h2>Профайл</h2>
@@ -234,7 +233,6 @@
           </div>
         </section>
 
-        <!-- Plan tab -->
         <section id="tab-plan" class="panel" hidden>
           <h2>Багц</h2>
           <p class="desc">Гишүүнчлэлийн эрхийн хугацаа</p>
@@ -242,7 +240,6 @@
           <a href="plans.html" style="text-decoration:none;"><button type="button" class="primary">Багц сонгох / сунгах</button></a>
         </section>
 
-        <!-- PIN tab -->
         <form id="tab-pin" class="panel" hidden>
           <h2>PIN код</h2>
           <p class="desc">Нэвтрэхэд ашиглах 4 оронтой PIN код</p>
@@ -255,7 +252,6 @@
           <button type="submit" class="primary">PIN шинэчлэх</button>
         </form>
 
-        <!-- 2FA tab -->
         <section id="tab-twofa" class="panel" hidden>
           <h2>Хоёр шатлалт нэвтрэлт</h2>
           <p class="desc">Нэвтрэх үед нэмэлт баталгаажуулалт идэвхжүүлэх</p>
@@ -279,13 +275,16 @@
     function showToast(m) { const el = document.getElementById("toast"); el.textContent = m; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600); }
     function formatPhoneDigits(c) { const d = (c || "").replace(/^\+976/, "").replace(/\D/g, ""); return d.length === 8 ? `${d.slice(0,4)} ${d.slice(4)}` : (c || ""); }
 
-    let session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0 });
+    let session = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
     if (!session.contact) {
       window.location.href = "login.html";
     }
 
     const users = readJSON(USERS_KEY, []);
-    const currentUser = users.find(u => u.contact === session.contact) || { contact: session.contact, name: session.name, twoFa: false };
+    const currentUser = users.find(u => u.contact === session.contact) || { contact: session.contact, name: session.name, twoFa: false, permanent: false, expiresAt: 0 };
+    session.permanent = Boolean(session.permanent || currentUser.permanent);
+    session.expiresAt = Math.max(Number(session.expiresAt || 0), Number(currentUser.expiresAt || 0));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
 
     function syncHeader() {
       const label = session.name || session.contact || "Зочин";
@@ -300,9 +299,10 @@
       document.getElementById("nameInput").value = session.name || "";
       document.getElementById("phoneInput").value = formatPhoneDigits(session.contact);
       document.getElementById("twoFaToggle").checked = Boolean(currentUser.twoFa);
-      const active = Date.now() < (session.expiresAt || 0);
+      const isPermanent = Boolean(session.permanent || currentUser.permanent);
+      const active = isPermanent || Date.now() < (session.expiresAt || 0);
       document.getElementById("planStatusText").textContent = active
-        ? `Идэвхтэй эрх: ${new Date(session.expiresAt).toLocaleDateString("mn-MN")} хүртэл.`
+        ? (isPermanent ? "Идэвхтэй эрх: Үүрдийн эрх идэвхтэй." : `Идэвхтэй эрх: ${new Date(session.expiresAt).toLocaleDateString("mn-MN")} хүртэл.`)
         : "Эрх идэвхгүй байна.";
     }
 
@@ -342,6 +342,9 @@
 
     document.getElementById("twoFaToggle").addEventListener("change", e => {
       const enabled = e.target.checked;
+      currentUser.twoFa = enabled;
+      session.twoFa = enabled;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
       const list = readJSON(USERS_KEY, []);
       const idx = list.findIndex(u => u.contact === session.contact);
       if (idx !== -1) { list[idx].twoFa = enabled; localStorage.setItem(USERS_KEY, JSON.stringify(list)); }
