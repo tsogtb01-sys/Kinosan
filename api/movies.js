@@ -19,9 +19,22 @@ function normalizeGenre(name) {
 }
 
 function normalizeGenres(input) {
-  const arr = Array.isArray(input) ? input : (input ? [input] : []);
+  let rawList = [];
+  if (Array.isArray(input)) {
+    rawList = input;
+  } else if (typeof input === "string" && input.trim().startsWith("[")) {
+    try {
+      const parsed = JSON.parse(input);
+      if (Array.isArray(parsed)) rawList = parsed;
+    } catch {
+      rawList = [input];
+    }
+  } else if (input) {
+    rawList = [input];
+  }
+
   const out = [];
-  for (const item of arr) {
+  for (const item of rawList) {
     const parts = String(item || "").split(",");
     for (const part of parts) {
       const g = normalizeGenre(part);
@@ -58,7 +71,11 @@ export default async function handler(req, res) {
       const r = await fetch(`${supabaseUrl}/rest/v1/movie_meta?select=*`, {
         headers: supabaseHeaders,
       });
-      if (!r.ok) return map;
+      if (!r.ok) {
+        const txt = await r.text().catch(() => "");
+        console.error("Supabase GET movie_meta error:", r.status, txt);
+        return map;
+      }
       const rows = await r.json().catch(() => []);
       if (Array.isArray(rows)) {
         for (const row of rows) {
@@ -67,19 +84,21 @@ export default async function handler(req, res) {
           }
         }
       }
-    } catch {
-      // Supabase уншихад алдаа гарвал Bunny-ийн өгөгдлөөр үргэлжилнэ
+    } catch (err) {
+      console.error("Supabase GET movie_meta exception:", err);
     }
     return map;
   };
 
   const upsertMeta = async (videoId, { genres, poster_url, description, director }) => {
-    if (!supabaseUrl || !serviceKey || !videoId) return null;
+    if (!supabaseUrl || !serviceKey || !videoId) {
+      return { row: null, error: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY" };
+    }
     const payload = {
       bunny_video_id: videoId,
       updated_at: new Date().toISOString(),
     };
-    if (Array.isArray(genres) && genres.length > 0) payload.genres = genres;
+    if (Array.isArray(genres)) payload.genres = genres;
     if (poster_url) payload.poster_url = poster_url;
     if (typeof description === "string" && description.trim() !== "") {
       payload.description = description.trim();
@@ -88,22 +107,32 @@ export default async function handler(req, res) {
       payload.director = director.trim();
     }
 
-    const r = await fetch(`${supabaseUrl}/rest/v1/movie_meta`, {
-      method: "POST",
-      headers: {
-        ...supabaseHeaders,
-        Prefer: "resolution=merge-duplicates,return=representation",
-      },
-      body: JSON.stringify(payload),
-    });
-    if (!r.ok) return null;
+    const r = await fetch(
+      `${supabaseUrl}/rest/v1/movie_meta?on_conflict=bunny_video_id`,
+      {
+        method: "POST",
+        headers: {
+          ...supabaseHeaders,
+          Prefer: "resolution=merge-duplicates,return=representation",
+        },
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!r.ok) {
+      const errText = await r.text().catch(() => "");
+      console.error("Supabase upsert movie_meta error:", r.status, errText);
+      return { row: null, error: `Supabase ${r.status}: ${errText}` };
+    }
     const data = await r.json().catch(() => []);
-    return Array.isArray(data) ? data[0] : data;
+    const row = Array.isArray(data) ? data[0] : data;
+    return { row: row || payload, error: null };
   };
 
-  const mapVideo = (v, metaMap, extraPosterUrl = "") => {
+  const mapVideo = (v, metaMap, extraPosterUrl = "", extraGenres = []) => {
     const meta = metaMap.get(v.guid) || {};
-    const genres = normalizeGenres(meta.genres);
+    const genres = normalizeGenres(
+      Array.isArray(meta.genres) && meta.genres.length ? meta.genres : extraGenres
+    );
     const primaryGenre = genres.length ? genres[0] : "Бусад";
     const customPoster = sanitizeUrl(meta.poster_url || extraPosterUrl || "");
     const encodedId = encodeURIComponent(v.guid);
@@ -178,8 +207,10 @@ export default async function handler(req, res) {
         director,
       });
       const metaMap = new Map();
-      if (saved) metaMap.set(existingVideoId, saved);
-      return res.status(200).json(mapVideo(videoData, metaMap, requestedPosterUrl));
+      if (saved.row) metaMap.set(existingVideoId, saved.row);
+      const mapped = mapVideo(videoData, metaMap, requestedPosterUrl, genres);
+      if (saved.error) mapped.meta_error = saved.error;
+      return res.status(200).json(mapped);
     }
 
     if (!title) return res.status(400).json({ error: "title is required" });
@@ -199,8 +230,10 @@ export default async function handler(req, res) {
       director,
     });
     const metaMap = new Map();
-    if (saved) metaMap.set(created.guid, saved);
-    return res.status(201).json(mapVideo(created, metaMap, requestedPosterUrl));
+    if (saved.row) metaMap.set(created.guid, saved.row);
+    const mapped = mapVideo(created, metaMap, requestedPosterUrl, genres);
+    if (saved.error) mapped.meta_error = saved.error;
+    return res.status(201).json(mapped);
   }
 
   if (req.method === "DELETE") {
