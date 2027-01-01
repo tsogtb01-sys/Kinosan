@@ -2,14 +2,33 @@ export const config = {
   api: { bodyParser: { sizeLimit: "6mb" } },
 };
 
+const ALLOWED_ORIGINS = new Set([
+  "https://kinosan.vercel.app",
+  "https://www.kinosan.vercel.app",
+]);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return (
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "127.0.0.1" ||
+      (parsed.hostname.endsWith(".vercel.app") && parsed.hostname.includes("kinosan"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
   const origin = req.headers.origin || "";
-  const allowedOrigin = "https://kinosan.vercel.app";
-  if (origin && origin !== allowedOrigin) {
+  if (!isAllowedOrigin(origin)) {
     return res.status(403).json({ error: "Forbidden origin" });
   }
 
@@ -21,14 +40,16 @@ export default async function handler(req, res) {
   const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceKey) {
-    return res.status(500).json({ error: "SUPABASE_URL эсвэл SUPABASE_SERVICE_ROLE_KEY тохируулаагүй байна." });
+    return res.status(500).json({
+      error: "SUPABASE_URL эсвэл SUPABASE_SERVICE_ROLE_KEY тохируулаагүй байна.",
+    });
   }
 
   try {
     const body =
       typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const rawId = body.bunny_video_id || body.videoId || "poster";
-    const dataUrl = String(body.dataUrl || body.base64Data || body.image || "");
+    const dataUrl = String(body.dataUrl || body.base64Data || body.image || "").trim();
     const fileName = String(body.fileName || "");
 
     if (!dataUrl) {
@@ -54,16 +75,22 @@ export default async function handler(req, res) {
     }
 
     const buffer = Buffer.from(base64Payload, "base64");
-    const filePath = `${cleanId}-${Date.now()}.${ext}`;
+    if (!buffer.length) {
+      return res.status(400).json({ error: "Зургийн өгөгдөл хоосон эсвэл буруу байна." });
+    }
+
+    const stamp = Date.now();
+    const filePath = `${cleanId}-${stamp}.${ext}`;
 
     const uploadRes = await fetch(
-      `${supabaseUrl}/storage/v1/object/posters/${filePath}`,
+      `${supabaseUrl}/storage/v1/object/posters/${encodeURIComponent(filePath)}`,
       {
         method: "POST",
         headers: {
           Authorization: `Bearer ${serviceKey}`,
           apikey: serviceKey,
           "Content-Type": mimeType,
+          "cache-control": "public, max-age=31536000, immutable",
           "x-upsert": "true",
         },
         body: buffer,
@@ -71,7 +98,7 @@ export default async function handler(req, res) {
     );
 
     if (!uploadRes.ok) {
-      const errText = await uploadRes.text();
+      const errText = await uploadRes.text().catch(() => "Upload failed");
       return res.status(uploadRes.status).json({ error: errText });
     }
 
