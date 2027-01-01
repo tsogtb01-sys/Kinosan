@@ -141,7 +141,6 @@
       padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
     }
 
-    /* QPay & +18 Gate modals */
     .qpay-backdrop, .adult-gate-backdrop {
       position: fixed; inset: 0; z-index: 80;
       background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px);
@@ -273,6 +272,7 @@
 
   <script>
     const DEFAULT_MOVIE_PRICE = 4500;
+    const BUNNY_LIBRARY_ID = "857768";
     const MOVIES_API = "/api/movies";
     const SESSION_KEY = "kinosan_member_v1";
     const USERS_KEY = "kinosan_users_v1";
@@ -320,8 +320,9 @@
       const n = Number(m?.price ?? m?.rentalPrice ?? m?.amount);
       return Number.isFinite(n) && n > 0 ? n : DEFAULT_MOVIE_PRICE;
     };
+    const hasPass = () => Boolean(session.contact) && (Boolean(session.permanent) || Date.now() < Number(session.expiresAt || 0));
     const isPurchased = m => Boolean(session.contact && getVideoId(m) && new Set(session.purchasedIds).has(getVideoId(m)));
-    const canWatch = m => isPurchased(m);
+    const canWatch = m => hasPass() || isPurchased(m);
 
     function isAdultMovie(m) {
       if (!m) return false;
@@ -473,6 +474,7 @@
       const price = getPrice(movie);
       const genres = Array.isArray(movie.genres) && movie.genres.length ? movie.genres.join(", ") : (movie.genre || "—");
       const poster = getPoster(movie);
+      const fallbackThumb = vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
       const adult = isAdultMovie(movie);
 
       document.title = `MNKINO — ${movie.title || "Үзэх"}`;
@@ -493,6 +495,12 @@
       const posterEl = document.getElementById("detailPoster");
       const backdropEl = document.getElementById("backdropImg");
       if (poster) {
+        posterEl.onerror = () => {
+          if (fallbackThumb && posterEl.src !== location.origin + fallbackThumb && !posterEl.dataset.fb) {
+            posterEl.dataset.fb = "1";
+            posterEl.src = fallbackThumb;
+          }
+        };
         posterEl.src = poster;
         backdropEl.style.backgroundImage = `url("${poster.replace(/"/g, "%22")}")`;
       }
@@ -524,7 +532,7 @@
       }
       lockBox.hidden = true;
 
-      const embedUrl = movie.video_url || (vid ? `https://iframe.mediadelivery.net/embed/571618/${encodeURIComponent(vid)}` : "");
+      const embedUrl = movie.video_url || (vid ? `https://iframe.mediadelivery.net/embed/${BUNNY_LIBRARY_ID}/${encodeURIComponent(vid)}` : "");
       if (embedUrl && embedUrl.includes("iframe.mediadelivery.net")) {
         const iframe = document.createElement("iframe");
         iframe.src = embedUrl;
