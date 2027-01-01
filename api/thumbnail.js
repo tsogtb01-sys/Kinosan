@@ -26,6 +26,7 @@ async function fetchSupabasePosterUrl(videoId) {
         Authorization: `Bearer ${serviceKey}`,
         apikey: serviceKey,
       },
+      cache: "no-store",
     });
     if (!r.ok) return "";
     const rows = await r.json().catch(() => []);
@@ -59,22 +60,22 @@ export default async function handler(req, res) {
 
   if (customUrl) {
     try {
-      const posterRes = await fetch(customUrl);
+      const posterRes = await fetch(customUrl, { cache: "no-store" });
       if (posterRes.ok) {
         const buf = Buffer.from(await posterRes.arrayBuffer());
         res.setHeader("Content-Type", posterRes.headers.get("content-type") || "image/jpeg");
-        res.setHeader("Cache-Control", "public, max-age=300");
+        res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300");
         return res.status(200).send(buf);
       }
     } catch {}
-    return res.redirect(302, customUrl);
+    // customUrl ажиллахгүй бол доорх Bunny thumbnail fallback руу үргэлжлүүлнэ
   }
 
   let video = {};
   if (apiKey && videoId) {
     const r = await fetch(
       `https://video.bunnycdn.com/library/${libraryId}/videos/${encodeURIComponent(videoId)}`,
-      { headers: { AccessKey: apiKey } }
+      { headers: { AccessKey: apiKey }, cache: "no-store" }
     );
     if (!r.ok) {
       return res.status(r.status).end();
@@ -91,11 +92,11 @@ export default async function handler(req, res) {
 
   for (const url of [...new Set(candidates)]) {
     try {
-      const imgRes = await fetch(url);
+      const imgRes = await fetch(url, { cache: "no-store" });
       if (imgRes.ok) {
         const buf = Buffer.from(await imgRes.arrayBuffer());
         res.setHeader("Content-Type", imgRes.headers.get("content-type") || "image/jpeg");
-        res.setHeader("Cache-Control", "public, max-age=300");
+        res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300");
         return res.status(200).send(buf);
       }
     } catch {}
