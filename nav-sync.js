@@ -1,6 +1,7 @@
 (() => {
   const SESSION_KEY = "kinosan_member_v1";
   const MOVIES_KEY = "kinosan_shared_movies_v1";
+  const ADULT_GENRE = "+18";
   const page = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 
   const GENRE_MAP = {
@@ -15,6 +16,11 @@
     thriller: "Thriller",
     "аймшиг": "Thriller",
     "триллер": "Thriller",
+    "+18": ADULT_GENRE,
+    "18+": ADULT_GENRE,
+    adult: ADULT_GENRE,
+    erotic: ADULT_GENRE,
+    "насанд хүрэгчдийн": ADULT_GENRE,
   };
 
   function safeReadJSON(key, fallback) {
@@ -61,17 +67,25 @@
 
   function getDynamicGenres() {
     const movies = safeReadJSON(MOVIES_KEY, []);
-    if (!Array.isArray(movies)) return [];
     const seen = new Map();
-    for (const m of movies) {
-      const items = Array.isArray(m?.genres) && m.genres.length ? m.genres : [m?.genre];
-      for (const item of items) {
-        const g = normalizeGenreLabel(item);
-        if (!g) continue;
-        const key = g.toLowerCase();
-        if (!seen.has(key)) seen.set(key, g);
+    for (const g of ["Drama", "Action", "Comedy", "Thriller"]) {
+      seen.set(g.toLowerCase(), g);
+    }
+    if (Array.isArray(movies)) {
+      for (const m of movies) {
+        const items = Array.isArray(m?.genres) && m.genres.length ? m.genres : [m?.genre];
+        for (const item of items) {
+          const g = normalizeGenreLabel(item);
+          if (!g) continue;
+          const key = g.toLowerCase();
+          if (!seen.has(key)) seen.set(key, g);
+        }
+        if (Boolean(m?.is_adult || m?.isAdult || m?.adult)) {
+          seen.set(ADULT_GENRE.toLowerCase(), ADULT_GENRE);
+        }
       }
     }
+    seen.set(ADULT_GENRE.toLowerCase(), ADULT_GENRE);
     return Array.from(seen.values());
   }
 
@@ -87,6 +101,7 @@
     .ks-menu{position:absolute;top:calc(100% + 8px);left:0;min-width:180px;max-height:320px;overflow-y:auto;background:#121620;border:1px solid rgba(255,255,255,.11);border-radius:16px;padding:6px;display:grid;gap:2px;box-shadow:0 16px 36px rgba(0,0,0,.55)}
     .ks-menu a{color:#f5f7fb;text-decoration:none;font-size:.86rem;padding:8px 12px;border-radius:10px}
     .ks-menu a:hover{background:rgba(255,255,255,.09)}
+    .ks-menu a.ks-adult{color:#fda4af;font-weight:700}
     .ks-right{position:relative;display:flex;align-items:center;gap:8px}
     .ks-search{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);border-radius:999px;padding:7px 14px;color:#9aa4b5;font-size:.86rem;text-decoration:none;white-space:nowrap}
     .ks-search:hover{color:#f5f7fb;background:rgba(255,255,255,.09)}
@@ -124,9 +139,13 @@
         : hasPass
           ? `${new Date(session.expiresAt).toLocaleDateString("mn-MN")} хүртэл`
           : "Эрх идэвхгүй";
-    const dynamicGenres = getDynamicGenres();
-    const genreLinks = (dynamicGenres.length ? dynamicGenres : ["Drama", "Action", "Comedy", "Thriller"])
-      .map(g => `<a href="genre.html?genre=${encodeURIComponent(g)}">${escapeAttr(g)}</a>`)
+    const genres = getDynamicGenres();
+    const genreLinks = genres
+      .map(g => {
+        const isAdult = g === ADULT_GENRE;
+        const param = isAdult ? "18%2B" : encodeURIComponent(g);
+        return `<a href="genre.html?genre=${param}" class="${isAdult ? "ks-adult" : ""}">${escapeAttr(g)}</a>`;
+      })
       .join("");
 
     return `
