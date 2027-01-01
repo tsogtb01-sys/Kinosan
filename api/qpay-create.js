@@ -6,6 +6,7 @@ const PLAN_PRICES = {
 };
 
 const DEFAULT_MOVIE_PRICE = 4500;
+const MAX_MOVIE_PRICE = 500000;
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -18,8 +19,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { type, planId, movieTitle, contact, customAmount } = req.body || {};
-    if (!contact) {
+    const { type, planId, movieId, movieTitle, contact, customAmount } = req.body || {};
+    const cleanContact = String(contact || "").trim();
+    if (!cleanContact) {
       return res.status(400).json({ error: "Хэрэглэгчийн дугаар шаардлагатай." });
     }
 
@@ -32,11 +34,16 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "Багц буруу байна." });
       }
       amount = plan.amount;
-      description = `${plan.label} (${contact})`;
+      description = `${plan.label} (${cleanContact})`;
     } else if (type === "movie") {
       const parsed = Number(customAmount);
-      amount = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : DEFAULT_MOVIE_PRICE;
-      description = `MNKINO кино: ${String(movieTitle || "").slice(0, 60)}`;
+      amount =
+        Number.isFinite(parsed) && parsed > 0
+          ? Math.min(Math.floor(parsed), MAX_MOVIE_PRICE)
+          : DEFAULT_MOVIE_PRICE;
+      const titlePart = String(movieTitle || "").trim().slice(0, 50);
+      const idPart = movieId ? `#${String(movieId).slice(0, 16)} ` : "";
+      description = `MNKINO кино ${idPart}${titlePart}`.trim();
     } else {
       return res.status(400).json({ error: "Төлбөрийн төрөл буруу байна." });
     }
@@ -60,7 +67,6 @@ export default async function handler(req, res) {
     if (!verifyRes.ok) {
       return res.status(verifyRes.status).json({
         error: data.message || data.error || "Нэхэмжлэх үүсгэхэд алдаа гарлаа.",
-        details: data,
       });
     }
 
