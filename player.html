@@ -16,7 +16,8 @@
       --accent: #e50914;
       --border: rgba(255, 255, 255, 0.11);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg);
@@ -45,9 +46,17 @@
     }
     video { width: 100%; max-height: 72vh; border-radius: 14px; background: #000; }
     .info-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .info-head h1 { font-size: 1.45rem; }
     .meta { color: var(--muted); font-size: 0.9rem; }
     .status { font-size: 0.85rem; color: #fca5a5; }
+    .adult-badge {
+      display: inline-flex; align-items: center;
+      padding: 2px 9px; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 800;
+      color: #fda4af; background: rgba(127, 29, 29, 0.65);
+      border: 1px solid rgba(244, 63, 94, 0.55);
+    }
     .playlist {
       background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
       padding: 18px; display: grid; gap: 12px;
@@ -58,8 +67,26 @@
       padding: 12px; text-align: left; color: var(--text); cursor: pointer; display: grid; gap: 4px;
     }
     .item-btn.active { border-color: var(--accent); background: rgba(229, 9, 20, 0.14); }
+    .item-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .item-title { font-weight: 700; font-size: 0.92rem; }
     .item-sub { font-size: 0.78rem; color: var(--muted); }
+    .adult-gate-backdrop {
+      position: fixed; inset: 0; z-index: 95;
+      background: rgba(0, 0, 0, 0.84); backdrop-filter: blur(8px);
+      display: grid; place-items: center; padding: 18px;
+    }
+    .adult-gate-modal {
+      width: min(420px, 100%); background: var(--surface);
+      border: 1px solid rgba(244, 63, 94, 0.45); border-radius: 20px;
+      padding: 24px; display: grid; gap: 14px; text-align: center;
+    }
+    .adult-gate-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    button {
+      font: inherit; color: var(--text); background: var(--card);
+      border: 1px solid var(--border); border-radius: 999px;
+      padding: 8px 16px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    }
+    button.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
   </style>
 </head>
 <body>
@@ -78,7 +105,10 @@
       <video id="mainPlayer" controls playsinline preload="metadata"></video>
       <div class="info-head">
         <div>
-          <h1 id="movieTitle">Кино сонгоно уу</h1>
+          <div class="title-row">
+            <h1 id="movieTitle">Кино сонгоно уу</h1>
+            <span id="movieAdultBadge" class="adult-badge" hidden>+18</span>
+          </div>
           <p id="movieMeta" class="meta">Гадаад сангийн холбоосоор тоглуулна.</p>
         </div>
         <span id="playerStatus" class="status"></span>
@@ -91,15 +121,34 @@
     </section>
   </main>
 
+  <div id="adultGateBackdrop" class="adult-gate-backdrop" hidden>
+    <div class="adult-gate-modal" role="dialog" aria-modal="true" aria-labelledby="adultGateTitle">
+      <div class="adult-badge" style="justify-self:center;">+18</div>
+      <h3 id="adultGateTitle">Насанд хүрэгчдийн кино</h3>
+      <p style="color:var(--muted);font-size:0.9rem;">
+        Энэ кино нь зөвхөн 18 ба түүнээс дээш насныханд зориулагдсан. Та насанд хүрсэн эсэхээ баталгаажуулна уу.
+      </p>
+      <div class="adult-gate-actions">
+        <button type="button" class="accent" id="adultConfirmBtn">Тийм, 18+ настай</button>
+        <button type="button" id="adultCancelBtn">Болих</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <script>
     const MOVIES_KEY = "kinosan_shared_movies_v1";
+    const ADULT_VERIFIED_KEY = "kinosan_adult_verified_v1";
+    const ADULT_GENRE_LABEL = "+18";
+
     const video = document.getElementById("mainPlayer");
     const titleEl = document.getElementById("movieTitle");
+    const adultBadgeEl = document.getElementById("movieAdultBadge");
     const metaEl = document.getElementById("movieMeta");
     const statusEl = document.getElementById("playerStatus");
     const gridEl = document.getElementById("playlistGrid");
     let hlsInstance = null;
+    let pendingAdultPlay = null;
 
     function escapeHtml(value) {
       return String(value ?? "")
@@ -120,6 +169,29 @@
       }
     }
 
+    function isAdultMovie(item) {
+      if (!item) return false;
+      if (Boolean(item.is_adult || item.isAdult || item.adult)) return true;
+      const rawGenres = Array.isArray(item.genres) ? item.genres : [item.genre];
+      return rawGenres
+        .flatMap((g) => String(g || "").split(","))
+        .map((g) => g.trim().toLowerCase())
+        .some((g) => ["+18", "18+", "adult", "erotic", "насанд хүрэгчдийн"].includes(g));
+    }
+
+    function isAdultVerified() {
+      try { return localStorage.getItem(ADULT_VERIFIED_KEY) === "1"; } catch { return false; }
+    }
+
+    function requireAdultVerification(onVerified, onCancel) {
+      if (isAdultVerified()) {
+        onVerified();
+        return;
+      }
+      pendingAdultPlay = { onVerified, onCancel };
+      document.getElementById("adultGateBackdrop").hidden = false;
+    }
+
     function readMovies() {
       try {
         const raw = JSON.parse(localStorage.getItem(MOVIES_KEY) || "[]");
@@ -127,7 +199,8 @@
         return raw.map((item, idx) => ({
           ...item,
           id: item && item.id != null ? String(item.id) : String(idx),
-          videoUrl: isSafeHttpUrl(item && item.videoUrl) ? item.videoUrl.trim() : ""
+          videoUrl: isSafeHttpUrl(item && item.videoUrl) ? item.videoUrl.trim() : "",
+          isAdult: isAdultMovie(item)
         }));
       } catch {
         return [];
@@ -141,34 +214,43 @@
       }
     }
 
-    function loadSource(url, label) {
+    function loadSource(url, label, isAdult = false) {
       statusEl.textContent = "";
       destroyHls();
       video.pause();
       video.removeAttribute("src");
       video.load();
+      titleEl.textContent = label || "Кино";
+      adultBadgeEl.hidden = !isAdult;
 
       if (!isSafeHttpUrl(url)) {
-        titleEl.textContent = label || "Кино";
         statusEl.textContent = "Буруу эсвэл аюулгүй бус холбоос байна.";
         return;
       }
 
-      const cleanUrl = url.trim();
-      const isHls = /\.m3u8(\?.*)?$/i.test(cleanUrl);
-      if (isHls && window.Hls && window.Hls.isSupported()) {
-        hlsInstance = new window.Hls();
-        hlsInstance.loadSource(cleanUrl);
-        hlsInstance.attachMedia(video);
-        hlsInstance.on(window.Hls.Events.ERROR, (_, data) => {
-          if (data.fatal) statusEl.textContent = "HLS урсгал ачаалж чадсангүй.";
+      const startPlayback = () => {
+        const cleanUrl = url.trim();
+        const isHls = /\.m3u8(\?.*)?$/i.test(cleanUrl);
+        if (isHls && window.Hls && window.Hls.isSupported()) {
+          hlsInstance = new window.Hls();
+          hlsInstance.loadSource(cleanUrl);
+          hlsInstance.attachMedia(video);
+          hlsInstance.on(window.Hls.Events.ERROR, (_, data) => {
+            if (data.fatal) statusEl.textContent = "HLS урсгал ачаалж чадсангүй.";
+          });
+        } else {
+          video.src = cleanUrl;
+        }
+        video.play().catch(() => {});
+      };
+
+      if (isAdult) {
+        requireAdultVerification(startPlayback, () => {
+          statusEl.textContent = "+18 кино тоглуулах эрх баталгаажаагүй байна.";
         });
       } else {
-        video.src = cleanUrl;
+        startPlayback();
       }
-
-      titleEl.textContent = label || "Кино";
-      video.play().catch(() => {});
     }
 
     video.addEventListener("error", () => {
@@ -181,20 +263,43 @@
         return;
       }
       gridEl.innerHTML = movies.map((m) => {
-        const sub = [m.genre, m.duration, m.director].filter(Boolean).map(escapeHtml).join(" · ") || "URL";
+        const parts = [m.isAdult ? ADULT_GENRE_LABEL : null, m.genre, m.duration, m.director]
+          .filter(Boolean)
+          .filter((v, i, arr) => arr.indexOf(v) === i);
+        const sub = parts.map(escapeHtml).join(" · ") || "URL";
         const activeClass = activeId && String(m.id) === String(activeId) ? "active" : "";
+        const badge = m.isAdult ? `<span class="adult-badge">${ADULT_GENRE_LABEL}</span>` : "";
         return `
           <button type="button" class="item-btn ${activeClass}" data-id="${escapeHtml(m.id)}">
-            <span class="item-title">${escapeHtml(m.title || "Нэргүй кино")}</span>
+            <span class="item-top">
+              <span class="item-title">${escapeHtml(m.title || "Нэргүй кино")}</span>
+              ${badge}
+            </span>
             <span class="item-sub">${sub}</span>
           </button>
         `;
       }).join("");
     }
 
+    document.getElementById("adultConfirmBtn").addEventListener("click", () => {
+      try { localStorage.setItem(ADULT_VERIFIED_KEY, "1"); } catch {}
+      document.getElementById("adultGateBackdrop").hidden = true;
+      const pending = pendingAdultPlay;
+      pendingAdultPlay = null;
+      if (typeof pending?.onVerified === "function") pending.onVerified();
+    });
+
+    document.getElementById("adultCancelBtn").addEventListener("click", () => {
+      const pending = pendingAdultPlay;
+      pendingAdultPlay = null;
+      document.getElementById("adultGateBackdrop").hidden = true;
+      if (typeof pending?.onCancel === "function") pending.onCancel();
+    });
+
     const params = new URLSearchParams(location.search);
     const directUrl = params.get("url");
     const requestedId = params.get("id");
+    const adultParam = params.get("adult") === "1";
     const movies = readMovies();
     const matchedMovie =
       (requestedId != null && movies.find((m) => String(m.id) === String(requestedId))) ||
@@ -204,15 +309,16 @@
 
     if (directUrl && isSafeHttpUrl(directUrl)) {
       const label = params.get("title") || (matchedMovie && matchedMovie.title) || "Гадаад видео";
+      const isAdult = adultParam || Boolean(matchedMovie && matchedMovie.isAdult);
       metaEl.textContent = matchedMovie
         ? [matchedMovie.genre, matchedMovie.duration, matchedMovie.director, matchedMovie.year].filter(Boolean).join(" · ")
         : "Шууд холбоос";
       renderPlaylist(movies, matchedMovie ? matchedMovie.id : "");
-      loadSource(directUrl, label);
+      loadSource(directUrl, label, isAdult);
     } else if (matchedMovie) {
       metaEl.textContent = [matchedMovie.genre, matchedMovie.duration, matchedMovie.director, matchedMovie.year].filter(Boolean).join(" · ");
       renderPlaylist(movies, matchedMovie.id);
-      loadSource(matchedMovie.videoUrl, matchedMovie.title);
+      loadSource(matchedMovie.videoUrl, matchedMovie.title, matchedMovie.isAdult);
     } else {
       renderPlaylist(movies, "");
       statusEl.textContent = "Кино бүртгэгдээгүй байна.";
@@ -226,11 +332,12 @@
       const nextUrl = new URL(location.href);
       nextUrl.searchParams.delete("url");
       nextUrl.searchParams.delete("title");
+      nextUrl.searchParams.delete("adult");
       nextUrl.searchParams.set("id", String(m.id));
       history.replaceState(null, "", nextUrl.toString());
       metaEl.textContent = [m.genre, m.duration, m.director, m.year].filter(Boolean).join(" · ");
       renderPlaylist(movies, m.id);
-      loadSource(m.videoUrl, m.title);
+      loadSource(m.videoUrl, m.title, m.isAdult);
     });
   </script>
 </body>
