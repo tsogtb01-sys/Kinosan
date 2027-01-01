@@ -72,7 +72,6 @@
     .profile-item:hover { background: rgba(255, 255, 255, 0.08); }
     .profile-divider { height: 1px; background: var(--border); margin: 4px 0; }
 
-    /* Hero + баруун тийш ташуу урсдаг постер галерей */
     .hero { position: relative; min-height: min(74vh, 680px); display: flex; align-items: center; padding: 120px 6% 72px; overflow: hidden; border-bottom: 1px solid var(--border); }
     .collage {
       position: absolute;
@@ -86,21 +85,14 @@
       pointer-events: none;
       z-index: 0;
     }
-    .collage-row {
-      display: flex;
-      gap: 16px;
-      width: max-content;
-      will-change: transform;
-    }
+    .collage-row { display: flex; gap: 16px; width: max-content; will-change: transform; }
     .collage-row.flow-right { animation: heroFlowRight 46s linear infinite; }
     .collage-row.flow-right-slow { animation: heroFlowRight 62s linear infinite; }
     .collage-row.flow-right-fast { animation: heroFlowRight 38s linear infinite; }
-
     @keyframes heroFlowRight {
       0% { transform: translateX(-50%); }
       100% { transform: translateX(0%); }
     }
-
     .tile {
       position: relative;
       width: 175px;
@@ -221,6 +213,7 @@
           <a href="genre.html?genre=Action">Action</a>
           <a href="genre.html?genre=Comedy">Comedy</a>
           <a href="genre.html?genre=Thriller">Thriller</a>
+          <a href="genre.html?genre=%D0%A5%D1%8F%D1%82%D0%B0%D0%B4%20%D0%BA%D0%B8%D0%BD%D0%BE">Хятад кино</a>
           <a href="genre.html?genre=18%2B" class="adult-link">+18</a>
         </div>
       </div>
@@ -261,7 +254,7 @@
           <span>Миний багц</span>
         </a>
         <a class="profile-item" href="settings.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06-.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
           <span>Тохиргоо</span>
         </a>
         <div class="profile-divider"></div>
@@ -347,12 +340,14 @@
     const CLEANED_KEY = "kinosan_legacy_cleaned_v1";
     const ADULT_VERIFIED_KEY = "kinosan_adult_verified_v1";
     const ADULT_GENRE_LABEL = "+18";
+    const CHINESE_GENRE_LABEL = "Хятад кино";
 
     const GRADIENTS = {
       Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
       Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
       Comedy: "linear-gradient(155deg, #7c4a12, #2b2136 55%, #0c0f17)",
       Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)",
+      "Хятад кино": "linear-gradient(155deg, #6b1d1d, #3b141a 55%, #0c0f17)",
       "+18": "linear-gradient(155deg, #5e1125, #1f0d1b 55%, #0c0f17)"
     };
     const FALLBACK_GRADIENT = "linear-gradient(155deg, #262b3d, #171b28 55%, #0c0f17)";
@@ -366,6 +361,10 @@
       "инээдмийн": "Comedy",
       thriller: "Thriller",
       "триллер": "Thriller",
+      "хятад кино": CHINESE_GENRE_LABEL,
+      "хятад": CHINESE_GENRE_LABEL,
+      china: CHINESE_GENRE_LABEL,
+      chinese: CHINESE_GENRE_LABEL,
       "18+": ADULT_GENRE_LABEL,
       "+18": ADULT_GENRE_LABEL,
       adult: ADULT_GENRE_LABEL,
