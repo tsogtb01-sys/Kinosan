@@ -220,6 +220,10 @@
           <span>Үзсэн хүний тоо (гараар бичнэ)</span>
           <input id="mViews" type="number" min="0" step="1" placeholder="Ж: 1250" />
         </label>
+        <label class="file-field">
+          <span>Киноны үнэ (₮, хоосон бол 4,500₮)</span>
+          <input id="mPrice" type="number" min="0" step="100" placeholder="Ж: 4500" />
+        </label>
         <input id="mPosterUrl" type="url" placeholder="Постер URL (сонголтоор)" class="span-2" />
         <label class="file-field">
           <span>Постер зураг (Supabase Storage руу хуулагдана)</span>
@@ -238,7 +242,7 @@
       </form>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Постер</th><th>Нэр</th><th>Цаг</th><th>Төрөл</th><th>Зохиогч</th><th>Үзэлт</th><th>Эх сурвалж</th><th>Үйлдэл</th></tr></thead>
+          <thead><tr><th>Постер</th><th>Нэр</th><th>Цаг</th><th>Төрөл</th><th>Зохиогч</th><th>Үнэ</th><th>Үзэлт</th><th>Эх сурвалж</th><th>Үйлдэл</th></tr></thead>
           <tbody id="moviesBody"></tbody>
         </table>
       </div>
@@ -256,7 +260,8 @@
   <script>
     const SUPER_ADMIN_PHONE = "+97694299283";
     const SUPER_ADMIN_PIN = "1011";
-    const EXTEND_PRICE_MNT = 24900;
+    const EXTEND_PRICE_MNT = 19500;
+    const DEFAULT_MOVIE_PRICE_MNT = 4500;
     const MOVIE_UPLOAD_COST_MNT = 0;
 
     const ADMINS_KEY = "kinosan_admins_v1";
@@ -303,6 +308,13 @@
     function normalizeViews(raw) {
       const n = Number(String(raw ?? "").replace(/[^\d.-]/g, ""));
       return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+    }
+
+    function normalizePrice(raw) {
+      const str = String(raw ?? "").trim();
+      if (!str) return DEFAULT_MOVIE_PRICE_MNT;
+      const n = Number(str.replace(/[^\d.-]/g, ""));
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_MOVIE_PRICE_MNT;
     }
 
     let toastTimer = null;
@@ -644,10 +656,11 @@
             const genreText = Array.isArray(m.genres) && m.genres.length
               ? normalizeGenres(m.genres).join(", ")
               : (normalizeGenres(m.genre)[0] || m.genre || "—");
+            const priceVal = normalizePrice(m.price ?? m.rental_price ?? m.amount);
             const viewsCount = normalizeViews(m.views ?? m.view_count ?? m.views_count);
-            return `<tr><td>${posterCell}</td><td><strong>${escAttr(m.title)}</strong></td><td>${escAttr(m.duration || "—")}</td><td>${escAttr(genreText)}</td><td>${escAttr(m.director || "—")}</td><td>${viewsCount.toLocaleString("mn-MN")}</td><td>${escAttr(srcLabel)}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${escAttr(m.id ?? "")}" data-del-movie="${idx}">Устгах</button></td></tr>`;
+            return `<tr><td>${posterCell}</td><td><strong>${escAttr(m.title)}</strong></td><td>${escAttr(m.duration || "—")}</td><td>${escAttr(genreText)}</td><td>${escAttr(m.director || "—")}</td><td>${fmtMnt(priceVal)}</td><td>${viewsCount.toLocaleString("mn-MN")}</td><td>${escAttr(srcLabel)}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${escAttr(m.id ?? "")}" data-del-movie="${idx}">Устгах</button></td></tr>`;
           }).join("")
-        : `<tr><td colspan="8" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
+        : `<tr><td colspan="9" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
     }
 
     function syncSessionForUser(user) {
@@ -663,6 +676,7 @@
     const mGenreSelect = document.getElementById("mGenre");
     const mCustomGenre = document.getElementById("mCustomGenre");
     const mViews = document.getElementById("mViews");
+    const mPrice = document.getElementById("mPrice");
     const mPosterUrl = document.getElementById("mPosterUrl");
     const mPosterFile = document.getElementById("mPosterFile");
     const posterPreview = document.getElementById("posterPreview");
@@ -777,12 +791,14 @@
         const genres = normalizeGenres(rawGenre);
         const genre = genres[0] || rawGenre;
         const views = normalizeViews(mViews.value);
+        const price = normalizePrice(mPrice.value);
         const payload = {
           title,
           duration: document.getElementById("mDuration").value.trim(),
           genre,
           genres,
           director: document.getElementById("mDirector").value.trim(),
+          price,
           views,
           view_count: views,
           custom_poster_url: posterUrl,
