@@ -217,7 +217,7 @@
         <div class="lock-box" id="lockBox" hidden>
           <div>
             <h3 id="lockTitle">Энэ киног үзэхийн тулд эрх авна уу</h3>
-            <p id="lockDesc">Багцгүй бол кино бүр 4,500₮; багцтай бол бүх кино нээлттэй.</p>
+            <p id="lockDesc">Кино бүрийг QPay-аар төлж нээнэ (4,500₮).</p>
             <button type="button" class="accent" id="buyMovieBtn">Авах · 4,500₮</button>
           </div>
         </div>
@@ -259,7 +259,7 @@
     const normContact = c => String(c || "").replace(/\D/g, "");
 
     let pollTimer = null;
-    let activePayment = null; // { invoiceId, movie, price, contact }
+    let activePayment = null;
 
     function loadSession() {
       const raw = readJSON(SESSION_KEY, {});
@@ -292,15 +292,15 @@
       const n = Number(m?.price ?? m?.rentalPrice ?? m?.amount);
       return Number.isFinite(n) && n > 0 ? n : DEFAULT_MOVIE_PRICE;
     };
-    const hasPass = () => Boolean(session.contact) && (Boolean(session.permanent) || Date.now() < Number(session.expiresAt || 0));
     const isPurchased = m => Boolean(session.contact && getVideoId(m) && new Set(session.purchasedIds).has(getVideoId(m)));
-    const canWatch = m => hasPass() || isPurchased(m);
+    // Багцын эрхээр автоматаар үнэгүй нээгдэхгүй, зөвхөн тухайн киног худалдаж авсан бол нээгдэнэ.
+    const canWatch = m => isPurchased(m);
 
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg; el.hidden = false;
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { el.hidden = true; }, 3000);
+      showToast._t = setTimeout(() => { el.hidden = true; }, 3200);
     }
 
     function getPoster(m) {
@@ -446,8 +446,8 @@
       const buyBtn = document.getElementById("buyMovieBtn");
       const watchBtn = document.getElementById("watchNowBtn");
 
-      buyBtn.textContent = `Авах · ${price.toLocaleString()}₮`;
-      watchBtn.textContent = unlocked ? "Тоглуулах" : `Авах · ${price.toLocaleString()}₮`;
+      buyBtn.textContent = `QPay-аар авах · ${price.toLocaleString()}₮`;
+      watchBtn.textContent = unlocked ? "Тоглуулах" : `QPay-аар авах · ${price.toLocaleString()}₮`;
 
       const frame = document.getElementById("playerFrame");
       frame.querySelectorAll("iframe, video").forEach(el => el.remove());
@@ -474,23 +474,10 @@
       }
     }
 
-    let currentMovie = findMovie(readJSON(MOVIES_KEY, []));
-    renderMovie(currentMovie);
-
-    document.getElementById("qpayCloseBtn").addEventListener("click", closeQpayModal);
-    document.getElementById("qpayCheckBtn").addEventListener("click", () => checkPaymentStatus(true));
-
-    document.getElementById("watchNowBtn").addEventListener("click", () => {
-      if (canWatch(currentMovie)) {
-        document.getElementById("playerSection").scrollIntoView({ behavior: "smooth" });
-        return;
-      }
-      document.getElementById("buyMovieBtn").click();
-    });
-
-    document.getElementById("buyMovieBtn").addEventListener("click", async () => {
+    async function startMovieQpayPurchase() {
+      session = loadSession();
       if (!session.contact) {
-        showToast("Эхлээд нэвтэрнэ үү.");
+        showToast("Эхлээд нэвтэрч бүртгүүлнэ үү.");
         setTimeout(() => { location.href = "login.html"; }, 900);
         return;
       }
@@ -510,6 +497,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             type: "movie",
+            movieId: getVideoId(currentMovie),
             movieTitle: currentMovie.title || "Кино",
             contact: session.contact,
             customAmount: price
@@ -528,7 +516,23 @@
         buyBtn.textContent = origBuy;
         watchBtn.textContent = origWatch;
       }
+    }
+
+    let currentMovie = findMovie(readJSON(MOVIES_KEY, []));
+    renderMovie(currentMovie);
+
+    document.getElementById("qpayCloseBtn").addEventListener("click", closeQpayModal);
+    document.getElementById("qpayCheckBtn").addEventListener("click", () => checkPaymentStatus(true));
+
+    document.getElementById("watchNowBtn").addEventListener("click", () => {
+      if (canWatch(currentMovie)) {
+        document.getElementById("playerSection").scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      startMovieQpayPurchase();
     });
+
+    document.getElementById("buyMovieBtn").addEventListener("click", startMovieQpayPurchase);
 
     (async () => {
       try {
