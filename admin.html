@@ -81,6 +81,7 @@
     .form-grid-admin { display: grid; grid-template-columns: 1.4fr 1.2fr 0.9fr auto; gap: 10px; align-items: center; }
     .form-grid-movie { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: center; }
     .form-grid-movie .span-2 { grid-column: span 2; }
+    .checkbox-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; grid-column: span 2; }
     .checkbox-field {
       display: flex; align-items: center; gap: 8px;
       padding: 10px 12px; border-radius: 10px;
@@ -88,9 +89,17 @@
       background: rgba(127, 29, 29, 0.16);
       font-size: 0.86rem; font-weight: 700; color: #fda4af; cursor: pointer;
     }
+    .checkbox-field.series {
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(14, 116, 144, 0.18);
+      color: #7dd3fc;
+    }
     .checkbox-field input[type="checkbox"] { width: auto; margin: 0; accent-color: #e50914; cursor: pointer; }
     @media (max-width: 1100px) { .form-grid-movie { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 760px) { .form-grid-admin, .form-grid-movie { grid-template-columns: 1fr; } .form-grid-movie .span-2 { grid-column: auto; } }
+    @media (max-width: 760px) {
+      .form-grid-admin, .form-grid-movie, .checkbox-row { grid-template-columns: 1fr; }
+      .form-grid-movie .span-2, .checkbox-row { grid-column: auto; }
+    }
 
     input, select {
       font: inherit; font-size: 0.9rem; color: var(--text); background: var(--card);
@@ -120,6 +129,7 @@
     .badge.expense { border-color: rgba(248,113,113,0.4); color: #fca5a5; }
     .badge.root { border-color: rgba(229,9,20,0.5); color: #fca5a5; background: rgba(229,9,20,0.16); }
     .badge.adult { border-color: rgba(244,63,94,0.55); color: #fda4af; background: rgba(127,29,29,0.55); margin-left: 6px; }
+    .badge.series { border-color: rgba(56,189,248,0.5); color: #7dd3fc; background: rgba(14,116,144,0.35); margin-left: 6px; }
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
     .backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 18px; }
@@ -250,15 +260,22 @@
           <option value="Action">Action</option>
           <option value="Comedy">Comedy</option>
           <option value="Thriller">Thriller</option>
+          <option value="Хятад кино">Хятад кино</option>
           <option value="+18">+18</option>
           <option value="__custom">+ Шинэ жанр</option>
         </select>
         <input id="mCustomGenre" type="text" placeholder="Шинэ жанрын нэр" hidden />
         <input id="mDirector" type="text" placeholder="Зохиогч" required />
-        <label class="checkbox-field">
-          <input id="mIsAdult" type="checkbox" />
-          <span>+18 (Насанд хүрэгчдийн кино)</span>
-        </label>
+        <div class="checkbox-row">
+          <label class="checkbox-field">
+            <input id="mIsAdult" type="checkbox" />
+            <span>+18 (Насанд хүрэгчдийн кино)</span>
+          </label>
+          <label class="checkbox-field series">
+            <input id="mIsSeries" type="checkbox" />
+            <span>Олон ангит</span>
+          </label>
+        </div>
         <label class="file-field">
           <span>Үзсэн хүний тоо (гараар бичнэ)</span>
           <input id="mViews" type="number" min="0" step="1" placeholder="Ж: 1250" />
@@ -307,6 +324,7 @@
     const MOVIE_UPLOAD_COST_MNT = 0;
     const VERIFY_FEE_RATE = 0.01;
     const ADULT_GENRE_LABEL = "+18";
+    const CHINESE_GENRE_LABEL = "Хятад кино";
 
     const ADMINS_API = "/api/admins";
     const ADMIN_AUTH_KEY = "kinosan_admin_auth_v1";
@@ -330,6 +348,7 @@
       action: "Action", "тулаан": "Action", "тулаант": "Action",
       comedy: "Comedy", "инээд": "Comedy", "инээдмийн": "Comedy",
       thriller: "Thriller", "аймшиг": "Thriller", "триллер": "Thriller",
+      "хятад кино": CHINESE_GENRE_LABEL, "хятад": CHINESE_GENRE_LABEL, china: CHINESE_GENRE_LABEL, chinese: CHINESE_GENRE_LABEL,
       "+18": ADULT_GENRE_LABEL, "18+": ADULT_GENRE_LABEL, adult: ADULT_GENRE_LABEL, erotic: ADULT_GENRE_LABEL,
     };
 
@@ -347,6 +366,12 @@
       const g = normalizeGenres(Array.isArray(m.genres) && m.genres.length ? m.genres : m.genre);
       return g.includes(ADULT_GENRE_LABEL);
     }
+    function isSeriesMovieAdmin(m) {
+      if (!m) return false;
+      if (Boolean(m.is_series || m.isSeries || m.series)) return true;
+      const g = normalizeGenres(Array.isArray(m.genres) && m.genres.length ? m.genres : m.genre);
+      return g.some((v) => v.toLowerCase() === "олон ангит");
+    }
     function normalizeViews(raw) {
       const n = Number(String(raw ?? "").replace(/[^\d.-]/g, ""));
       return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
@@ -356,6 +381,12 @@
       if (!str) return DEFAULT_MOVIE_PRICE_MNT;
       const n = Number(str.replace(/[^\d.-]/g, ""));
       return Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_MOVIE_PRICE_MNT;
+    }
+    function withPosterVersion(url, version) {
+      const clean = String(url || "").trim();
+      if (!clean || !version) return clean;
+      const sep = clean.includes("?") ? "&" : "?";
+      return `${clean}${sep}v=${encodeURIComponent(String(version))}`;
     }
 
     let toastTimer = null;
@@ -754,15 +785,25 @@
             const videoUrl = m.video_url || m.videoUrl || "";
             const fileName = m.file_name || m.fileName || "";
             const mediaId = m.media_id || m.mediaId || "";
-            const poster = m.custom_poster_url || m.poster_url || m.poster || "";
+            const rawPoster = m.custom_poster_url || m.poster_url || m.poster || "";
+            const poster = withPosterVersion(rawPoster, m.updated_at || m.id || "");
+            const fallbackPoster = m.bunny_video_id
+              ? `/api/thumbnail?id=${encodeURIComponent(m.bunny_video_id)}`
+              : "";
             const srcLabel = m.bunny_video_id ? "Bunny Stream" : (videoUrl ? "URL" : (fileName || "—"));
             const canPlay = Boolean(m.bunny_video_id || videoUrl || mediaId);
-            const posterCell = poster ? `<img class="thumb-poster" src="${escAttr(poster)}" alt="${escAttr(m.title || "")}" />` : `<span class="badge">—</span>`;
+            const onErr = fallbackPoster && fallbackPoster !== rawPoster
+              ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${escAttr(fallbackPoster)}';}else{this.style.display='none';}`
+              : `this.style.display='none';`;
+            const posterCell = poster
+              ? `<img class="thumb-poster" src="${escAttr(poster)}" alt="${escAttr(m.title || "")}" loading="lazy" onerror="${onErr}" />`
+              : `<span class="badge">—</span>`;
             const genreText = Array.isArray(m.genres) && m.genres.length ? normalizeGenres(m.genres).join(", ") : (normalizeGenres(m.genre)[0] || m.genre || "—");
             const adultBadge = isAdultMovieAdmin(m) ? `<span class="badge adult">+18</span>` : "";
+            const seriesBadge = isSeriesMovieAdmin(m) ? `<span class="badge series">Олон ангит</span>` : "";
             const priceVal = normalizePrice(m.price ?? m.rental_price ?? m.amount);
             const viewsCount = normalizeViews(m.views ?? m.view_count ?? m.views_count);
-            return `<tr><td>${posterCell}</td><td><strong>${escAttr(m.title)}</strong>${adultBadge}</td><td>${escAttr(m.duration || "—")}</td><td>${escAttr(genreText)}</td><td>${escAttr(m.director || "—")}</td><td>${fmtMnt(priceVal)}</td><td>${viewsCount.toLocaleString("mn-MN")}</td><td>${escAttr(srcLabel)}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${escAttr(m.id ?? "")}" data-del-movie="${idx}">Устгах</button></td></tr>`;
+            return `<tr><td>${posterCell}</td><td><strong>${escAttr(m.title)}</strong>${adultBadge}${seriesBadge}</td><td>${escAttr(m.duration || "—")}</td><td>${escAttr(genreText)}</td><td>${escAttr(m.director || "—")}</td><td>${fmtMnt(priceVal)}</td><td>${viewsCount.toLocaleString("mn-MN")}</td><td>${escAttr(srcLabel)}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${escAttr(m.id ?? "")}" data-del-movie="${idx}">Устгах</button></td></tr>`;
           }).join("")
         : `<tr><td colspan="9" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
     }
@@ -884,6 +925,7 @@
     const mGenreSelect = document.getElementById("mGenre");
     const mCustomGenre = document.getElementById("mCustomGenre");
     const mIsAdult = document.getElementById("mIsAdult");
+    const mIsSeries = document.getElementById("mIsSeries");
     const mViews = document.getElementById("mViews");
     const mPrice = document.getElementById("mPrice");
     const mPosterUrl = document.getElementById("mPosterUrl");
@@ -1000,7 +1042,12 @@
         submitBtn.textContent = "Хадгалж байна...";
         const rawGenre = mGenreSelect.value === "__custom" ? mCustomGenre.value.trim() : mGenreSelect.value;
         const isAdult = Boolean(mIsAdult.checked) || normalizeGenres(rawGenre).includes(ADULT_GENRE_LABEL);
-        const genres = [...new Set([...normalizeGenres(rawGenre), ...(isAdult ? [ADULT_GENRE_LABEL] : [])])];
+        const isSeries = Boolean(mIsSeries.checked);
+        const genres = [...new Set([
+          ...normalizeGenres(rawGenre),
+          ...(isAdult ? [ADULT_GENRE_LABEL] : []),
+          ...(isSeries ? ["Олон ангит"] : []),
+        ])];
         const genre = genres[0] || rawGenre;
         const views = normalizeViews(mViews.value);
         const price = normalizePrice(mPrice.value);
@@ -1009,6 +1056,7 @@
           duration: document.getElementById("mDuration").value.trim(),
           genre, genres,
           is_adult: isAdult,
+          is_series: isSeries,
           director: document.getElementById("mDirector").value.trim(),
           price, views, view_count: views,
           custom_poster_url: posterUrl, poster_url: posterUrl,
@@ -1023,6 +1071,7 @@
         }
         e.target.reset();
         mIsAdult.checked = false;
+        mIsSeries.checked = false;
         mCustomGenre.hidden = true;
         posterPreview.hidden = true;
         clearPosterBtn.hidden = true;
@@ -1046,7 +1095,12 @@
         const movie = cachedMovies[Number(playBtn.dataset.playIdx)];
         if (!movie) return;
         if (movie.bunny_video_id) {
-          window.open(`watch.html?id=${encodeURIComponent(movie.bunny_video_id)}&title=${encodeURIComponent(movie.title || "Кино")}`, "_blank", "noopener,noreferrer");
+          const params = new URLSearchParams({
+            id: movie.bunny_video_id,
+            title: movie.title || "Кино",
+          });
+          if (isAdultMovieAdmin(movie)) params.set("adult", "1");
+          window.open(`watch.html?${params.toString()}`, "_blank", "noopener,noreferrer");
           return;
         }
         const player = document.getElementById("videoPlayer");
