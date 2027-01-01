@@ -78,6 +78,7 @@
       padding: 8px 12px; border-radius: 10px;
     }
     .genre-menu a:hover { background: rgba(255, 255, 255, 0.09); }
+    .genre-menu a.adult-link { color: #fda4af; font-weight: 700; }
 
     .right-actions { position: relative; display: flex; align-items: center; gap: 8px; }
     .right-actions a { text-decoration: none; }
@@ -212,21 +213,24 @@
     }
     .tag.open { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
     .tag.buy { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+    .tag.adult { border-color: rgba(244, 63, 94, 0.55); color: #fda4af; background: rgba(127, 29, 29, 0.65); font-weight: 800; }
     .poster-title { font-size: 0.92rem; font-weight: 800; line-height: 1.25; }
     .movie-body { padding: 10px; display: grid; gap: 8px; }
     .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
     .movie-body button { padding: 6px 10px; font-size: 0.8rem; }
 
-    .qpay-backdrop {
+    .qpay-backdrop, .adult-gate-backdrop {
       position: fixed; inset: 0; z-index: 85;
       background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px);
       display: grid; place-items: center; padding: 18px;
     }
-    .qpay-modal {
+    .adult-gate-backdrop { z-index: 95; background: rgba(0, 0, 0, 0.84); backdrop-filter: blur(8px); }
+    .qpay-modal, .adult-gate-modal {
       width: min(440px, 100%); background: var(--surface);
       border: 1px solid var(--border); border-radius: 20px;
       padding: 22px; display: grid; gap: 14px; text-align: center;
     }
+    .adult-gate-modal { width: min(420px, 100%); border-color: rgba(244, 63, 94, 0.45); padding: 24px; }
     .qpay-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
     .qpay-qr { width: 220px; height: 220px; margin: 0 auto; border-radius: 14px; background: #fff; padding: 10px; object-fit: contain; }
     .qpay-status { font-size: 0.88rem; color: var(--muted); }
@@ -239,7 +243,7 @@
       text-decoration: none; font-size: 0.82rem; font-weight: 600; text-align: left;
     }
     .bank-link img { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
-    .qpay-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .qpay-actions, .adult-gate-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 
     .toast {
       position: fixed; bottom: 22px; right: 22px; z-index: 95;
@@ -271,6 +275,7 @@
           <a href="genre.html?genre=Action">Action</a>
           <a href="genre.html?genre=Comedy">Comedy</a>
           <a href="genre.html?genre=Thriller">Thriller</a>
+          <a href="genre.html?genre=18%2B" class="adult-link">+18</a>
         </div>
       </div>
       <a class="nav-item" href="catalog.html">
@@ -353,6 +358,7 @@
             <option value="Action">Action</option>
             <option value="Comedy">Comedy</option>
             <option value="Thriller">Thriller</option>
+            <option value="+18">+18</option>
           </select>
         </div>
       </div>
@@ -378,17 +384,33 @@
     </div>
   </div>
 
+  <div id="adultGateBackdrop" class="adult-gate-backdrop" hidden>
+    <div class="adult-gate-modal" role="dialog" aria-modal="true" aria-labelledby="adultGateTitle">
+      <div class="tag adult" style="justify-self:center;font-size:0.78rem;padding:4px 12px;">+18</div>
+      <h3 id="adultGateTitle">Насанд хүрэгчдийн хэсэг</h3>
+      <p style="color:var(--muted);font-size:0.9rem;">
+        Энэ хэсэг нь зөвхөн 18 ба түүнээс дээш насныханд зориулагдсан. Та насанд хүрсэн эсэхээ баталгаажуулна уу.
+      </p>
+      <div class="adult-gate-actions">
+        <button type="button" class="accent" id="adultConfirmBtn">Тийм, 18+ настай</button>
+        <button type="button" id="adultCancelBtn">Болих</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 
   <script>
     const DEFAULT_MOVIE_PRICE = 4500;
     const MOVIES_API = "/api/movies";
-    const GENRES = ["Drama", "Action", "Comedy", "Thriller"];
+    const ADULT_GENRE_LABEL = "+18";
+    const GENRES = ["Drama", "Action", "Comedy", "Thriller", ADULT_GENRE_LABEL];
     const GRADIENTS = {
       Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
       Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
       Comedy: "linear-gradient(155deg, #7c4a12, #2b2136 55%, #0c0f17)",
-      Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)"
+      Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)",
+      "+18": "linear-gradient(155deg, #6b1124, #280d18 55%, #090b10)"
     };
     const GENRE_MAP = {
       drama: "Drama",
@@ -401,13 +423,19 @@
       "инээдмийн": "Comedy",
       thriller: "Thriller",
       "аймшиг": "Thriller",
-      "триллер": "Thriller"
+      "триллер": "Thriller",
+      "+18": ADULT_GENRE_LABEL,
+      "18+": ADULT_GENRE_LABEL,
+      adult: ADULT_GENRE_LABEL,
+      erotic: ADULT_GENRE_LABEL,
+      "насанд хүрэгчдийн": ADULT_GENRE_LABEL
     };
     const SESSION_KEY = "kinosan_member_v1";
     const USERS_KEY = "kinosan_users_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const FINANCE_KEY = "kinosan_finance_v1";
     const PAID_INVOICES_KEY = "kinosan_paid_invoices_v1";
+    const ADULT_VERIFIED_KEY = "kinosan_adult_verified_v1";
 
     function safeReadJSON(key, fallback) {
       try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; }
@@ -440,6 +468,7 @@
     let toastTimer = null;
     let qpayPollTimer = null;
     let activeMovieQpay = null;
+    let pendingAdultAction = null;
 
     function escapeHtml(s) {
       return String(s ?? "")
@@ -460,7 +489,8 @@
     }
 
     function normalizeGenres(movieOrInput) {
-      const raw = (movieOrInput && typeof movieOrInput === "object" && !Array.isArray(movieOrInput))
+      const isObj = movieOrInput && typeof movieOrInput === "object" && !Array.isArray(movieOrInput);
+      const raw = isObj
         ? (Array.isArray(movieOrInput.genres) && movieOrInput.genres.length ? movieOrInput.genres : movieOrInput.genre)
         : movieOrInput;
       const list = Array.isArray(raw) ? raw : [raw];
@@ -471,7 +501,34 @@
           .filter(Boolean)
           .map(v => GENRE_MAP[v.toLowerCase()] || v)
       )];
+      if (isObj) {
+        const rating = String(movieOrInput.rating || movieOrInput.age_rating || movieOrInput.ageRating || "").toLowerCase();
+        const flaggedAdult = Boolean(movieOrInput.is_adult || movieOrInput.isAdult || movieOrInput.adult)
+          || rating.includes("18") || rating.includes("nc-17") || rating.includes("xxx");
+        if (flaggedAdult && !normalized.includes(ADULT_GENRE_LABEL)) {
+          normalized.push(ADULT_GENRE_LABEL);
+        }
+      }
       return normalized.length ? normalized : ["Drama"];
+    }
+
+    function isAdultMovie(movie) {
+      if (!movie) return false;
+      if (Boolean(movie.is_adult || movie.isAdult || movie.adult)) return true;
+      return normalizeGenres(movie).includes(ADULT_GENRE_LABEL);
+    }
+
+    function isAdultVerified() {
+      try { return localStorage.getItem(ADULT_VERIFIED_KEY) === "1"; } catch { return false; }
+    }
+
+    function requireAdultVerification(onVerified, onCancel) {
+      if (isAdultVerified()) {
+        onVerified();
+        return;
+      }
+      pendingAdultAction = { onVerified, onCancel };
+      document.getElementById("adultGateBackdrop").hidden = false;
     }
 
     const getMovies = () => {
@@ -690,12 +747,12 @@
     }
 
     function buildCollage() {
-      const movies = getMovies();
+      const movies = getMovies().filter(m => !isAdultMovie(m) || isAdultVerified());
       const collage = document.getElementById("collage");
       if (!movies.length) { collage.innerHTML = ""; return; }
       collage.innerHTML = Array.from({ length: 18 }, (_, i) => {
         const m = movies[i % movies.length];
-        const g = normalizeGenres(m)[0] || "Drama";
+        const g = isAdultMovie(m) ? ADULT_GENRE_LABEL : (normalizeGenres(m)[0] || "Drama");
         return `<div class="tile" style="background:${GRADIENTS[g] || GRADIENTS.Drama}"><span>${escapeHtml(g)}</span><strong>${escapeHtml(m.title)}</strong></div>`;
       }).join("");
     }
@@ -719,10 +776,14 @@
 
       let totalShown = 0;
       const html = genresToShow.map(genre => {
-        const matches = allMovies.filter(m =>
-          normalizeGenres(m).some(g => g.toLowerCase() === genre.toLowerCase()) &&
-          (!q || m.title.toLowerCase().includes(q))
-        );
+        const isAdultRow = genre === ADULT_GENRE_LABEL;
+        if (isAdultRow && !isAdultVerified()) return "";
+        const matches = allMovies.filter(m => {
+          const matchGenre = isAdultRow
+            ? isAdultMovie(m)
+            : normalizeGenres(m).some(g => g.toLowerCase() === genre.toLowerCase());
+          return matchGenre && (!q || m.title.toLowerCase().includes(q));
+        });
         if (!matches.length) return "";
         totalShown += matches.length;
         const gradient = GRADIENTS[genre] || GRADIENTS.Drama;
@@ -738,6 +799,7 @@
                 const purchased = isMoviePurchased(m);
                 const unlocked = activePass || purchased;
                 const price = getMoviePrice(m);
+                const adult = isAdultMovie(m);
                 const badgeText = activePass ? "БАГЦ" : (purchased ? "АВСАН" : `${price.toLocaleString()}₮`);
                 const badgeClass = unlocked ? "open" : "buy";
                 const btnText = unlocked ? "Үзэх" : `QPay · ${price.toLocaleString()}₮`;
@@ -746,7 +808,7 @@
                     <div class="poster" style="background:${gradient}">
                       ${posterHtml(m, genre)}
                       <div class="poster-top">
-                        <span class="tag">${escapeHtml(genre)}</span>
+                        <span class="tag ${adult ? "adult" : ""}">${escapeHtml(adult ? ADULT_GENRE_LABEL : genre)}</span>
                         <span class="tag ${badgeClass}">${escapeHtml(badgeText)}</span>
                       </div>
                       <div class="poster-title">${escapeHtml(m.title)}</div>
@@ -823,6 +885,31 @@
       profileBtn.setAttribute("aria-expanded", "false");
     });
 
+    document.getElementById("adultConfirmBtn").addEventListener("click", () => {
+      try { localStorage.setItem(ADULT_VERIFIED_KEY, "1"); } catch {}
+      document.getElementById("adultGateBackdrop").hidden = true;
+      const pending = pendingAdultAction;
+      pendingAdultAction = null;
+      buildCollage();
+      renderGenreRows();
+      if (typeof pending?.onVerified === "function") pending.onVerified();
+    });
+
+    document.getElementById("adultCancelBtn").addEventListener("click", () => {
+      const pending = pendingAdultAction;
+      pendingAdultAction = null;
+      document.getElementById("adultGateBackdrop").hidden = true;
+      const select = document.getElementById("genreSelect");
+      if (select && select.value === ADULT_GENRE_LABEL) {
+        select.value = "all";
+        const url = new URL(window.location.href);
+        url.searchParams.delete("genre");
+        history.replaceState(null, "", url.toString());
+        renderGenreRows();
+      }
+      if (typeof pending?.onCancel === "function") pending.onCancel();
+    });
+
     document.getElementById("focusSearchLink").addEventListener("click", () => {
       setTimeout(() => document.getElementById("searchInput").focus(), 120);
     });
@@ -837,11 +924,20 @@
     document.getElementById("searchInput").addEventListener("input", renderGenreRows);
     document.getElementById("genreSelect").addEventListener("change", () => {
       const val = document.getElementById("genreSelect").value;
-      const url = new URL(window.location.href);
-      if (val === "all") url.searchParams.delete("genre");
-      else url.searchParams.set("genre", val);
-      history.replaceState(null, "", url.toString());
-      renderGenreRows();
+      const applyGenreChange = () => {
+        const url = new URL(window.location.href);
+        if (val === "all") url.searchParams.delete("genre");
+        else url.searchParams.set("genre", val);
+        history.replaceState(null, "", url.toString());
+        renderGenreRows();
+      };
+      if (val === ADULT_GENRE_LABEL) {
+        requireAdultVerification(applyGenreChange, () => {
+          document.getElementById("genreSelect").value = "all";
+        });
+      } else {
+        applyGenreChange();
+      }
     });
 
     document.getElementById("qpayCloseBtn").addEventListener("click", closeQpayModal);
@@ -857,8 +953,13 @@
         const title = actionBtn?.dataset.watch || "";
         const id = actionBtn?.dataset.watchId || "";
         if (id) {
-          const params = new URLSearchParams({ id, title });
-          window.location.href = `watch.html?${params.toString()}`;
+          const movie = getMovies().find(m => getVideoId(m) === id || m.title === title) || { id, title };
+          const goWatch = () => {
+            const params = new URLSearchParams({ id, title });
+            window.location.href = `watch.html?${params.toString()}`;
+          };
+          if (isAdultMovie(movie)) requireAdultVerification(goWatch);
+          else goWatch();
         }
         return;
       }
@@ -870,12 +971,16 @@
 
       if (canWatchMovie(movie)) {
         const vid = getVideoId(movie);
-        if (vid) {
-          const params = new URLSearchParams({ id: vid, title: movie.title || title });
-          window.location.href = `watch.html?${params.toString()}`;
-        } else {
-          showToast(`"${title}" тоглуулж байна.`);
-        }
+        const goWatch = () => {
+          if (vid) {
+            const params = new URLSearchParams({ id: vid, title: movie.title || title });
+            window.location.href = `watch.html?${params.toString()}`;
+          } else {
+            showToast(`"${title}" тоглуулж байна.`);
+          }
+        };
+        if (isAdultMovie(movie)) requireAdultVerification(goWatch);
+        else goWatch();
         return;
       }
 
@@ -889,34 +994,39 @@
       const vid = getVideoId(movie);
       if (!vid) { showToast("Видео ID олдсонгүй."); return; }
 
-      const price = getMoviePrice(movie);
-      const origText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = "Нэхэмжлэх...";
+      const startQpay = async () => {
+        const price = getMoviePrice(movie);
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Нэхэмжлэх...";
 
-      try {
-        const res = await fetch("/api/qpay-create", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            type: "movie",
-            movieId: vid,
-            movieTitle: movie.title || title || "Кино",
-            contact: session.contact,
-            customAmount: price
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.invoiceId) {
-          throw new Error(data.error || "Нэхэмжлэх үүсгэхэд алдаа гарлаа.");
+        try {
+          const res = await fetch("/api/qpay-create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "movie",
+              movieId: vid,
+              movieTitle: movie.title || title || "Кино",
+              contact: session.contact,
+              customAmount: price
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.invoiceId) {
+            throw new Error(data.error || "Нэхэмжлэх үүсгэхэд алдаа гарлаа.");
+          }
+          openMovieQpayModal(movie, price, session.contact, data);
+        } catch (err) {
+          showToast(err.message || "Алдаа гарлаа.");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = origText;
         }
-        openMovieQpayModal(movie, price, session.contact, data);
-      } catch (err) {
-        showToast(err.message || "Алдаа гарлаа.");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = origText;
-      }
+      };
+
+      if (isAdultMovie(movie)) requireAdultVerification(startQpay);
+      else startQpay();
     });
 
     window.addEventListener("storage", e => {
@@ -924,9 +1034,22 @@
       if (e.key === SESSION_KEY || e.key === USERS_KEY) { session = loadSession(); render(); }
     });
 
-    syncGenreSelect(GENRES, getInitialGenreFromUrl());
+    const initialGenre = getInitialGenreFromUrl();
+    syncGenreSelect(GENRES, initialGenre);
     buildCollage();
     render();
+    if (initialGenre === ADULT_GENRE_LABEL && !isAdultVerified()) {
+      requireAdultVerification(() => {
+        buildCollage();
+        renderGenreRows();
+      }, () => {
+        document.getElementById("genreSelect").value = "all";
+        const url = new URL(window.location.href);
+        url.searchParams.delete("genre");
+        history.replaceState(null, "", url.toString());
+        renderGenreRows();
+      });
+    }
     loadMovies();
   </script>
 </body>
