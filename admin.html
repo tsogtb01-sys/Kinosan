@@ -195,7 +195,7 @@
     <section id="adminAccountsPanel" class="panel" hidden>
       <div class="panel-head">
         <h2>Админ эрх олгох &amp; устгах</h2>
-        <span style="color:var(--muted);font-size:0.82rem;">Тэмдэглэл: localStorage дээр хадгалагдах тул тухайн хөтөч дээр нэвтэрнэ.</span>
+        <span style="color:var(--muted);font-size:0.82rem;">Supabase дээр хадгалагдах тул бүх төхөөрөмжөөс нэвтэрнэ.</span>
       </div>
       <form id="addAdminForm" class="form-grid-admin">
         <input id="aName" type="text" placeholder="Нэр" minlength="2" required />
@@ -288,13 +288,12 @@
 
   <script>
     const SUPER_ADMIN_PHONE = "+97694299283";
-    const SUPER_ADMIN_PIN = "1011";
     const EXTEND_PRICE_MNT = 19500;
     const DEFAULT_MOVIE_PRICE_MNT = 4500;
     const MOVIE_UPLOAD_COST_MNT = 0;
     const VERIFY_FEE_RATE = 0.01;
 
-    const ADMINS_KEY = "kinosan_admins_v1";
+    const ADMINS_API = "/api/admins";
     const ADMIN_AUTH_KEY = "kinosan_admin_auth_v1";
     const USERS_KEY = "kinosan_users_v1";
     const SESSION_KEY = "kinosan_member_v1";
@@ -341,6 +340,7 @@
     let activeObjectUrl = null;
     let posterPreviewUrl = "";
     let cachedMovies = [];
+    let cachedAdmins = [];
 
     const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
     const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -362,6 +362,7 @@
     const sanitizeAscii = s => String(s || "").replace(/[^\x20-\x7E]/g, "").trim();
 
     if (!localStorage.getItem(CLEANED_KEY)) {
+      localStorage.removeItem("kinosan_admins_v1");
       localStorage.removeItem(MOVIES_KEY);
       localStorage.setItem(CLEANED_KEY, "1");
     }
@@ -461,35 +462,47 @@
       return toAdd.length ? [...toAdd, ...normalized] : normalized;
     }
 
-    function getAdmins() {
-      const rootEntry = { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, pin: SUPER_ADMIN_PIN, isRoot: true };
-      const list = readJSON(ADMINS_KEY, null);
-      if (!Array.isArray(list) || !list.length) { saveJSON(ADMINS_KEY, [rootEntry]); return [rootEntry]; }
-      if (!list.some(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE)) {
-        const updated = [rootEntry, ...list];
-        saveJSON(ADMINS_KEY, updated);
-        return updated;
+    const getAdminAuth = () => readJSON(ADMIN_AUTH_KEY, null);
+    const setAdminAuth = auth => saveJSON(ADMIN_AUTH_KEY, auth);
+    const clearAdminAuth = () => {
+      localStorage.removeItem(ADMIN_AUTH_KEY);
+      cachedAdmins = [];
+    };
+
+    async function adminApiRequest(query = "", options = {}) {
+      const auth = getAdminAuth();
+      const headers = {
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      };
+      if (auth?.token) {
+        headers.Authorization = `Bearer ${auth.token}`;
       }
-      return list;
+      const res = await fetch(`${ADMINS_API}${query}`, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          clearAdminAuth();
+          applyAdminGate();
+        }
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
     }
 
-    const getAdminAuth = () => readJSON(ADMIN_AUTH_KEY, null);
     const isAdminAuthed = () => {
       const auth = getAdminAuth();
-      if (!auth?.phone) return false;
-      const phone = normalizePhone(auth.phone);
-      if (phone === SUPER_ADMIN_PHONE) return true;
-      return getAdmins().some(a => normalizePhone(a.phone) === phone);
+      return Boolean(auth?.token && auth?.admin?.phone);
     };
-    const isSuperAdmin = () => normalizePhone(getAdminAuth()?.phone) === SUPER_ADMIN_PHONE;
+    const isSuperAdmin = () => {
+      const auth = getAdminAuth();
+      return Boolean(auth?.admin?.isRoot) || normalizePhone(auth?.admin?.phone) === SUPER_ADMIN_PHONE;
+    };
 
     function applyAdminGate() {
       const authed = isAdminAuthed();
-      if (!authed && localStorage.getItem(ADMIN_AUTH_KEY)) {
-        localStorage.removeItem(ADMIN_AUTH_KEY);
-      }
       const superMode = isSuperAdmin();
-      const auth = getAdminAuth();
+      const admin = getAdminAuth()?.admin || null;
 
       document.getElementById("adminGate").hidden = authed;
       document.getElementById("adminDashboard").hidden = !authed;
@@ -498,70 +511,108 @@
 
       const badge = document.getElementById("adminRoleBadge");
       badge.hidden = !authed;
-      if (authed) {
-        badge.textContent = superMode ? "ҮНДСЭН АДМИН" : `АДМИН · ${auth.name || auth.phone}`;
-        renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies();
+      if (authed && admin) {
+        badge.textContent = superMode ? "ҮНДСЭН АДМИН" : `АДМИН · ${admin.name || admin.phone}`;
+        renderFinanceAndChart();
+        renderUsers();
+        renderMovies();
+        if (superMode) renderAdmins();
       }
     }
 
-    document.getElementById("adminLoginForm").addEventListener("submit", e => {
+    document.getElementById("adminLoginForm").addEventListener("submit", async e => {
       e.preventDefault();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
       const phone = normalizePhone(document.getElementById("adminPhoneInput").value);
       const pin = normalizePin(document.getElementById("adminPinInput").value);
       const err = document.getElementById("adminGateError");
-      const admins = getAdmins();
-      const isRootLogin = phone === SUPER_ADMIN_PHONE && pin === SUPER_ADMIN_PIN;
-      const found = isRootLogin
-        ? admins.find(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE) || { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, isRoot: true }
-        : admins.find(a => normalizePhone(a.phone) === phone && normalizePin(a.pin) === pin);
-      if (!found) { err.textContent = "Нэвтрэх мэдээлэл буруу байна."; return; }
       err.textContent = "";
-      saveJSON(ADMIN_AUTH_KEY, { phone: isRootLogin ? SUPER_ADMIN_PHONE : normalizePhone(found.phone), name: found.name, isRoot: isRootLogin || Boolean(found.isRoot) });
-      applyAdminGate();
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        const data = await adminApiRequest("", {
+          method: "POST",
+          body: JSON.stringify({ action: "login", phone, pin }),
+        });
+        if (!data?.token || !data?.admin) {
+          throw new Error("Нэвтрэх хариу дутуу байна.");
+        }
+        setAdminAuth({ token: data.token, admin: data.admin });
+        applyAdminGate();
+      } catch (error) {
+        err.textContent = error.message || "Нэвтрэх мэдээлэл буруу байна.";
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
 
     document.getElementById("adminLogoutBtn").addEventListener("click", () => {
-      localStorage.removeItem(ADMIN_AUTH_KEY);
+      clearAdminAuth();
       applyAdminGate();
     });
 
-    document.getElementById("addAdminForm").addEventListener("submit", e => {
+    document.getElementById("addAdminForm").addEventListener("submit", async e => {
       e.preventDefault();
       if (!isSuperAdmin()) return;
+      const submitBtn = e.target.querySelector('button[type="submit"]');
       const name = document.getElementById("aName").value.trim();
       const phone = normalizePhone(document.getElementById("aPhone").value);
       const pin = normalizePin(document.getElementById("aPin").value);
-      if (!/^\+976\d{8}$/.test(phone) || !/^\d{4}$/.test(pin)) { showToast("Дугаар эсвэл 4 оронтой PIN буруу."); return; }
-      const admins = getAdmins();
-      if (admins.some(a => normalizePhone(a.phone) === phone)) { showToast("Аль хэдийн бүртгэлтэй."); return; }
-      admins.push({ name, phone, pin, isRoot: false });
-      saveJSON(ADMINS_KEY, admins);
-      e.target.reset();
-      renderAdmins();
-      showToast("Админ эрх олголоо.");
+      if (name.length < 2 || !/^\+976\d{8}$/.test(phone) || !/^\d{4}$/.test(pin)) {
+        showToast("Нэр, дугаар эсвэл 4 оронтой PIN буруу.");
+        return;
+      }
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        await adminApiRequest("", {
+          method: "POST",
+          body: JSON.stringify({ name, phone, pin }),
+        });
+        e.target.reset();
+        await renderAdmins();
+        showToast("Хугацаагүй админ эрх олголоо.");
+      } catch (error) {
+        showToast(error.message || "Админ эрх олгоход алдаа гарлаа.");
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
 
-    document.getElementById("adminsBody").addEventListener("click", e => {
+    document.getElementById("adminsBody").addEventListener("click", async e => {
       if (!isSuperAdmin()) return;
       const btn = e.target.closest("[data-del-admin]");
       if (!btn) return;
       const idx = Number(btn.dataset.delAdmin);
       if (Number.isNaN(idx)) return;
-      const admins = getAdmins();
-      const target = admins[idx];
-      if (!target || target.isRoot || normalizePhone(target.phone) === SUPER_ADMIN_PHONE) return;
+      const target = cachedAdmins[idx];
+      if (!target || target.is_root || target.isRoot || normalizePhone(target.phone) === SUPER_ADMIN_PHONE) return;
       if (!confirm(`${target.phone} эрхийг хасах уу?`)) return;
-      admins.splice(idx, 1);
-      saveJSON(ADMINS_KEY, admins);
-      renderAdmins();
+      btn.disabled = true;
+      try {
+        await adminApiRequest(`?phone=${encodeURIComponent(normalizePhone(target.phone))}`, {
+          method: "DELETE",
+        });
+        await renderAdmins();
+        showToast("Админ эрх хасагдлаа.");
+      } catch (error) {
+        showToast(error.message || "Эрх хасахад алдаа гарлаа.");
+        btn.disabled = false;
+      }
     });
 
-    function renderAdmins() {
-      const admins = getAdmins();
-      document.getElementById("adminsBody").innerHTML = admins.map((a, idx) => {
-        const isRoot = Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE;
-        return `<tr><td><strong>${escAttr(a.name || "—")}</strong></td><td>${isRoot ? SUPER_ADMIN_PHONE : escAttr(a.phone)}</td><td><span class="badge ${isRoot ? "root" : "active"}">${isRoot ? "Үндсэн" : "Админ"}</span></td><td>${isRoot ? "—" : `<button type="button" class="danger" data-del-admin="${idx}">Эрх хасах</button>`}</td></tr>`;
-      }).join("");
+    async function renderAdmins() {
+      if (!isSuperAdmin()) return;
+      const tbody = document.getElementById("adminsBody");
+      try {
+        const list = await adminApiRequest("", { method: "GET" });
+        cachedAdmins = Array.isArray(list) ? list : [];
+        tbody.innerHTML = cachedAdmins.map((a, idx) => {
+          const isRoot = Boolean(a.is_root || a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE;
+          return `<tr><td><strong>${escAttr(a.name || "—")}</strong></td><td>${isRoot ? SUPER_ADMIN_PHONE : escAttr(a.phone)}</td><td><span class="badge ${isRoot ? "root" : "active"}">${isRoot ? "Үндсэн" : "Админ"}</span></td><td>${isRoot ? "—" : `<button type="button" class="danger" data-del-admin="${idx}">Эрх хасах</button>`}</td></tr>`;
+        }).join("");
+      } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--danger);">${escAttr(error.message || "Админ жагсаалт уншихад алдаа гарлаа.")}</td></tr>`;
+      }
     }
 
     function openMediaDB() {
@@ -853,6 +904,7 @@
       renderFinanceAndChart();
       renderUsers();
       renderMovies();
+      if (isSuperAdmin()) renderAdmins();
     });
 
     document.getElementById("usersBody").addEventListener("click", e => {
