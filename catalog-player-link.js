@@ -1,5 +1,6 @@
 (function () {
   const MOVIES_KEY = "kinosan_shared_movies_v1";
+  const ADULT_GENRE_LABEL = "+18";
 
   function escapeHtml(value) {
     return String(value ?? "")
@@ -20,6 +21,16 @@
     }
   }
 
+  function isAdultItem(item) {
+    if (!item) return false;
+    if (Boolean(item.is_adult || item.isAdult || item.adult)) return true;
+    const rawGenres = Array.isArray(item.genres) ? item.genres : [item.genre];
+    return rawGenres
+      .flatMap((g) => String(g || "").split(","))
+      .map((g) => g.trim().toLowerCase())
+      .some((g) => ["+18", "18+", "adult", "erotic", "насанд хүрэгчдийн"].includes(g));
+  }
+
   function readSharedMovies() {
     try {
       const raw = JSON.parse(localStorage.getItem(MOVIES_KEY) || "[]");
@@ -27,7 +38,8 @@
       return raw.map((item, idx) => ({
         ...item,
         id: item && item.id != null ? String(item.id) : String(idx),
-        videoUrl: isSafeHttpUrl(item && item.videoUrl) ? item.videoUrl.trim() : ""
+        videoUrl: isSafeHttpUrl(item && item.videoUrl) ? item.videoUrl.trim() : "",
+        isAdult: isAdultItem(item)
       }));
     } catch {
       return [];
@@ -40,6 +52,9 @@
     if (movie.videoUrl) {
       params.set("url", movie.videoUrl);
       if (movie.title) params.set("title", String(movie.title));
+    }
+    if (movie.isAdult) {
+      params.set("adult", "1");
     }
     return `player.html?${params.toString()}`;
   }
@@ -72,13 +87,17 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;">
         ${movies
           .map((m) => {
-            const meta = [m.genre, m.duration, m.director]
+            const metaParts = [m.isAdult ? ADULT_GENRE_LABEL : null, m.genre, m.duration, m.director]
               .filter(Boolean)
-              .map(escapeHtml)
-              .join(" · ");
+              .filter((v, i, arr) => arr.indexOf(v) === i);
+            const meta = metaParts.map(escapeHtml).join(" · ");
+            const adultBadge = m.isAdult
+              ? `<span style="display:inline-flex;align-items:center;justify-self:start;padding:2px 8px;border-radius:999px;background:rgba(127,29,29,0.65);border:1px solid rgba(244,63,94,0.55);color:#fda4af;font-size:0.72rem;font-weight:800;">${ADULT_GENRE_LABEL}</span>`
+              : "";
             return `
               <a href="${escapeHtml(buildPlayerUrl(m))}"
-                 style="display:grid;gap:6px;padding:14px;border-radius:14px;background:#151923;border:1px solid rgba(255,255,255,0.12);color:#f5f7fb;text-decoration:none;">
+                 style="display:grid;gap:6px;padding:14px;border-radius:14px;background:#151923;border:1px solid ${m.isAdult ? "rgba(244,63,94,0.35)" : "rgba(255,255,255,0.12)"};color:#f5f7fb;text-decoration:none;">
+                ${adultBadge}
                 <strong style="font-size:0.98rem;">${escapeHtml(m.title || "Нэргүй кино")}</strong>
                 <span style="color:#8f99ab;font-size:0.82rem;">${meta || "Гадаад холбоос"}</span>
                 <span style="color:#86efac;font-size:0.82rem;font-weight:700;">Үзэх →</span>
