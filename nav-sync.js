@@ -101,7 +101,13 @@
     .ks-p-item:hover{background:rgba(255,255,255,.08)}
     .ks-div{height:1px;background:rgba(255,255,255,.11);margin:4px 0}
     [hidden]{display:none!important}
-    @media (max-width:760px){.ks-pills,.ks-search{display:none}}
+    @media (max-width:760px){
+      .ks-search{display:none}
+      .ks-topbar{flex-wrap:wrap;border-radius:24px;padding:8px 10px}
+      .ks-pills{display:flex;order:3;width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+      .ks-pills::-webkit-scrollbar{display:none}
+      .ks-item{font-size:.78rem;padding:6px 10px}
+    }
   `;
   document.head.appendChild(style);
 
