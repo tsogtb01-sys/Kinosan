@@ -401,6 +401,13 @@
       }
     }
 
+    function isSafeBankUrl(url) {
+      const raw = String(url || "").trim();
+      if (!raw) return false;
+      if (isSafeMediaUrl(raw)) return true;
+      return /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) && !/^javascript:/i.test(raw);
+    }
+
     function getPosterUrl(movie) {
       const vid = getVideoId(movie);
       const custom = String(movie?.custom_poster_url || "").trim();
@@ -520,24 +527,34 @@
       activeQpay = { invoiceId: invoice.invoiceId, movie, price, contact };
       document.getElementById("qpayTitle").textContent = `${movie.title || "Кино"} — ${price.toLocaleString()}₮`;
       document.getElementById("qpaySubtitle").textContent = `Утас: ${formatContactDisplay(contact)}`;
+
       const qr = document.getElementById("qpayQrImg");
-      if (invoice.qrImage) {
-        const src = invoice.qrImage.startsWith("data:") ? invoice.qrImage : `data:image/png;base64,${invoice.qrImage}`;
+      const rawQr = invoice.qrImage || invoice.qr_image || invoice.qPay_QRcode || "";
+      if (rawQr) {
+        const src = String(rawQr).startsWith("data:") ? rawQr : `data:image/png;base64,${rawQr}`;
         qr.src = isSafeMediaUrl(src) ? src : "";
         qr.hidden = !qr.src;
       } else {
         qr.hidden = true;
       }
+
       const statusEl = document.getElementById("qpayStatus");
       statusEl.className = "qpay-status";
       statusEl.textContent = "QR уншуулж төлбөрөө хийнэ үү. Автоматаар шалгаж байна...";
-      document.getElementById("qpayBanks").innerHTML = (Array.isArray(invoice.urls) ? invoice.urls : []).map(u => {
-        const href = String(u?.link || "").trim();
-        if (!isSafeMediaUrl(href)) return "";
+
+      const bankList = Array.isArray(invoice.urls) ? invoice.urls
+        : Array.isArray(invoice.banks) ? invoice.banks
+        : Array.isArray(invoice.deeplinks) ? invoice.deeplinks
+        : [];
+
+      document.getElementById("qpayBanks").innerHTML = bankList.map(u => {
+        const href = String(u?.link || u?.url || u?.deeplink || "").trim();
+        if (!isSafeBankUrl(href)) return "";
         const logo = String(u?.logo || "").trim();
         const safeLogo = isSafeMediaUrl(logo) ? logo : "";
         return `<a class="bank-link" href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${safeLogo ? `<img src="${escapeAttr(safeLogo)}" alt="" />` : ""}<span>${escapeAttr(u.name || u.description || "Банк")}</span></a>`;
       }).join("");
+
       document.getElementById("qpayBackdrop").hidden = false;
       stopQpayPolling();
       qpayPollTimer = setInterval(() => checkQpayStatus(false), 3000);
