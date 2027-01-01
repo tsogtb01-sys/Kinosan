@@ -22,6 +22,7 @@
     .genre-menu a { color: var(--text); text-decoration: none; font-size: 0.86rem; padding: 8px 12px; border-radius: 10px; }
     .genre-menu a:hover { background: rgba(255,255,255,0.09); }
     button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 9px 16px; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
     main { max-width: 1180px; margin: 0 auto; padding: 120px 24px 72px; display: grid; gap: 24px; }
     .head p { color: var(--muted); margin-top: 6px; }
@@ -30,7 +31,20 @@
     .plan.featured { border-color: var(--accent); background: linear-gradient(180deg, rgba(229,9,20,0.14), var(--surface) 48%); }
     .plan .price { font-size: 1.8rem; font-weight: 800; margin: 6px 0; }
     .plan ul { list-style: none; color: var(--muted); font-size: 0.92rem; display: grid; gap: 7px; }
-    .toast { position: fixed; bottom: 22px; right: 22px; z-index: 70; background: var(--surface); border: 1px solid rgba(229,9,20,0.55); padding: 12px 16px; border-radius: 12px; font-size: 0.9rem; }
+    .toast { position: fixed; bottom: 22px; right: 22px; z-index: 90; background: var(--surface); border: 1px solid rgba(229,9,20,0.55); padding: 12px 16px; border-radius: 12px; font-size: 0.9rem; }
+
+    /* QPay modal */
+    .qpay-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.78); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 18px; }
+    .qpay-modal { width: min(440px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 22px; display: grid; gap: 14px; text-align: center; }
+    .qpay-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
+    .qpay-qr { width: 220px; height: 220px; margin: 0 auto; border-radius: 14px; background: #fff; padding: 10px; object-fit: contain; }
+    .qpay-status { font-size: 0.88rem; color: var(--muted); }
+    .qpay-status.paid { color: #86efac; font-weight: 700; }
+    .qpay-banks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 160px; overflow-y: auto; }
+    .bank-link { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text); text-decoration: none; font-size: 0.82rem; font-weight: 600; text-align: left; }
+    .bank-link img { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
+    .qpay-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
     @media (max-width: 760px) { .nav-pills { display: none; } }
   </style>
   <script src="nav-sync.js"></script>
@@ -80,6 +94,25 @@
     <div id="plansGrid" class="plans"></div>
     <div><a href="catalog.html"><button type="button">← MNKINO руу буцах</button></a></div>
   </main>
+
+  <div id="qpayBackdrop" class="qpay-backdrop" hidden>
+    <div class="qpay-modal" role="dialog" aria-modal="true" aria-labelledby="qpayTitle">
+      <div class="qpay-head">
+        <div>
+          <strong id="qpayTitle">QPay төлбөр</strong>
+          <div id="qpaySubtitle" style="font-size:0.84rem;color:var(--muted);"></div>
+        </div>
+        <button type="button" id="qpayCloseBtn">Хаах</button>
+      </div>
+      <img id="qpayQrImg" class="qpay-qr" alt="QPay QR" hidden />
+      <div id="qpayStatus" class="qpay-status">Төлбөр хүлээж байна...</div>
+      <div id="qpayBanks" class="qpay-banks"></div>
+      <div class="qpay-actions">
+        <button type="button" class="accent" id="qpayCheckBtn">Төлбөр шалгах</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 
   <script>
@@ -89,20 +122,27 @@
       { id: "3m", label: "3 сар (Улирал)", days: 90, price: 39500, desc: "Улирлын хэмнэлттэй багц", featured: true },
       { id: "perm", label: "Үүрдийн эрх", days: 36500, permanent: true, price: 199500, desc: "Бүх кино, цуврал хязгааргүй" }
     ];
-    const SESSION_KEY = "kinosan_member_v1", USERS_KEY = "kinosan_users_v1", FINANCE_KEY = "kinosan_finance_v1";
+    const SESSION_KEY = "kinosan_member_v1";
+    const USERS_KEY = "kinosan_users_v1";
+    const FINANCE_KEY = "kinosan_finance_v1";
+    const PAID_INVOICES_KEY = "kinosan_paid_invoices_v1";
+
     let toastTimer = null;
+    let pollTimer = null;
+    let activePayment = null; // { invoiceId, plan, contact }
 
     function readJSON(key, fallback) { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; } }
     function digitsOnly(s) { return String(s || "").replace(/\D/g, ""); }
-    function showToast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600); }
+    function showToast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3000); }
     function currentMonthKey() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
-    function recordIncome(contact, plan) {
+
+    function recordIncome(contact, plan, invoiceId) {
       const items = readJSON(FINANCE_KEY, []);
       items.unshift({
-        id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `plan_${invoiceId || Date.now()}`,
         type: "income",
         month: currentMonthKey(),
         note: `Багц (${contact}): ${plan.label}`,
@@ -110,6 +150,101 @@
         auto: true
       });
       localStorage.setItem(FINANCE_KEY, JSON.stringify(items));
+    }
+
+    function activatePlan(contact, plan, invoiceId) {
+      const paidList = readJSON(PAID_INVOICES_KEY, []);
+      if (invoiceId && paidList.includes(invoiceId)) return;
+      if (invoiceId) {
+        paidList.push(invoiceId);
+        localStorage.setItem(PAID_INVOICES_KEY, JSON.stringify(paidList));
+      }
+
+      const s = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
+      if (plan.permanent) {
+        s.permanent = true;
+      } else {
+        s.permanent = false;
+        s.expiresAt = Math.max(Date.now(), s.expiresAt || 0) + plan.days * 86400000;
+      }
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+
+      const users = readJSON(USERS_KEY, []);
+      const idx = users.findIndex(u => digitsOnly(u.contact) === digitsOnly(contact));
+      if (idx !== -1) {
+        users[idx].expiresAt = s.expiresAt || 0;
+        users[idx].permanent = Boolean(s.permanent);
+        localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      }
+
+      recordIncome(contact, plan, invoiceId);
+      render();
+    }
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    function closeQpayModal() {
+      stopPolling();
+      activePayment = null;
+      document.getElementById("qpayBackdrop").hidden = true;
+    }
+
+    async function checkPaymentStatus(manual = false) {
+      if (!activePayment?.invoiceId) return;
+      const statusEl = document.getElementById("qpayStatus");
+      try {
+        const res = await fetch(`/api/qpay-status?invoiceId=${encodeURIComponent(activePayment.invoiceId)}`, { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (manual) statusEl.textContent = data.error || "Төлөв шалгахад алдаа гарлаа.";
+          return;
+        }
+        if (data.paid) {
+          stopPolling();
+          statusEl.textContent = "Төлбөр амжилттай баталгаажлаа!";
+          statusEl.classList.add("paid");
+          activatePlan(activePayment.contact, activePayment.plan, activePayment.invoiceId);
+          showToast(`${activePayment.plan.label} идэвхжлээ.`);
+          setTimeout(closeQpayModal, 1400);
+        } else if (manual) {
+          statusEl.textContent = "Төлбөр хараахан орж ирээгүй байна.";
+        }
+      } catch {
+        if (manual) statusEl.textContent = "Сүлжээний алдаа гарлаа.";
+      }
+    }
+
+    function openQpayModal(plan, contact, invoice) {
+      activePayment = { invoiceId: invoice.invoiceId, plan, contact };
+      document.getElementById("qpayTitle").textContent = `${plan.label} — ${plan.price.toLocaleString()}₮`;
+      document.getElementById("qpaySubtitle").textContent = `Утас: ${contact}`;
+
+      const qrImg = document.getElementById("qpayQrImg");
+      if (invoice.qrImage) {
+        qrImg.src = invoice.qrImage.startsWith("data:") ? invoice.qrImage : `data:image/png;base64,${invoice.qrImage}`;
+        qrImg.hidden = false;
+      } else {
+        qrImg.hidden = true;
+      }
+
+      const statusEl = document.getElementById("qpayStatus");
+      statusEl.className = "qpay-status";
+      statusEl.textContent = "QR уншуулж төлбөрөө хийнэ үү. Автоматаар шалгаж байна...";
+
+      const banksEl = document.getElementById("qpayBanks");
+      const urls = Array.isArray(invoice.urls) ? invoice.urls : [];
+      banksEl.innerHTML = urls.map(u => `
+        <a class="bank-link" href="${u.link}" target="_blank" rel="noopener noreferrer">
+          ${u.logo ? `<img src="${u.logo}" alt="" />` : ""}
+          <span>${u.name || u.description || "Банк"}</span>
+        </a>
+      `).join("");
+
+      document.getElementById("qpayBackdrop").hidden = false;
+      stopPolling();
+      pollTimer = setInterval(() => checkPaymentStatus(false), 3000);
     }
 
     function render() {
@@ -134,32 +269,46 @@
     const genreDropdownBtn = document.getElementById("genreDropdownBtn"), genreMenu = document.getElementById("genreMenu");
     genreDropdownBtn.addEventListener("click", e => { e.stopPropagation(); const open = genreMenu.hidden; genreMenu.hidden = !open; genreDropdownBtn.setAttribute("aria-expanded", String(open)); });
     document.addEventListener("click", () => { genreMenu.hidden = true; genreDropdownBtn.setAttribute("aria-expanded", "false"); });
-    document.getElementById("plansGrid").addEventListener("click", e => {
+
+    document.getElementById("qpayCloseBtn").addEventListener("click", closeQpayModal);
+    document.getElementById("qpayCheckBtn").addEventListener("click", () => checkPaymentStatus(true));
+
+    document.getElementById("plansGrid").addEventListener("click", async e => {
       const btn = e.target.closest("[data-plan]");
       const id = btn?.dataset.plan;
       if (!id) return;
+
       const s = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
-      if (!s.contact) { showToast("Эхлээд нэвтэрч бүртгүүлнэ үү."); setTimeout(() => { window.location.href = "login.html"; }, 900); return; }
+      if (!s.contact) {
+        showToast("Эхлээд нэвтэрч бүртгүүлнэ үү.");
+        setTimeout(() => { window.location.href = "login.html"; }, 900);
+        return;
+      }
       const plan = PLANS.find(p => p.id === id);
       if (!plan) return;
-      if (plan.permanent) {
-        s.permanent = true;
-      } else {
-        s.permanent = false;
-        s.expiresAt = Math.max(Date.now(), s.expiresAt || 0) + plan.days * 86400000;
+
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Нэхэмжлэх үүсгэж байна...";
+      try {
+        const res = await fetch("/api/qpay-create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "plan", planId: plan.id, contact: s.contact })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.invoiceId) {
+          throw new Error(data.error || "Нэхэмжлэх үүсгэхэд алдаа гарлаа.");
+        }
+        openQpayModal(plan, s.contact, data);
+      } catch (err) {
+        showToast(err.message || "Алдаа гарлаа.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
       }
-      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-      const users = readJSON(USERS_KEY, []);
-      const idx = users.findIndex(u => digitsOnly(u.contact) === digitsOnly(s.contact));
-      if (idx !== -1) {
-        users[idx].expiresAt = s.expiresAt || 0;
-        users[idx].permanent = Boolean(s.permanent);
-        localStorage.setItem(USERS_KEY, JSON.stringify(users));
-      }
-      recordIncome(s.contact, plan);
-      render();
-      showToast(`${plan.label} идэвхжлээ.`);
     });
+
     render();
   </script>
 </body>
