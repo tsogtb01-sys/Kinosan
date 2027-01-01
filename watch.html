@@ -83,7 +83,14 @@
     }
     .poster-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-    .eyebrow { font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase; color: #fda4af; font-weight: 800; margin-bottom: 6px; }
+    .eyebrow { font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase; color: #fda4af; font-weight: 800; margin-bottom: 6px; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .adult-badge {
+      display: inline-flex; align-items: center;
+      padding: 2px 8px; border-radius: 999px;
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      background: rgba(127, 29, 29, 0.65); color: #fda4af;
+      font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em;
+    }
     .detail-meta h1 { font-size: clamp(1.8rem, 3.6vw, 2.9rem); line-height: 1.1; margin-bottom: 14px; }
     .meta-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 0.9rem; color: var(--muted); }
     .views-pill {
@@ -134,17 +141,19 @@
       padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
     }
 
-    /* QPay modal */
-    .qpay-backdrop {
+    /* QPay & +18 Gate modals */
+    .qpay-backdrop, .adult-gate-backdrop {
       position: fixed; inset: 0; z-index: 80;
       background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px);
       display: grid; place-items: center; padding: 18px;
     }
-    .qpay-modal {
+    .adult-gate-backdrop { z-index: 96; background: rgba(0, 0, 0, 0.86); backdrop-filter: blur(8px); }
+    .qpay-modal, .adult-gate-modal {
       width: min(440px, 100%); background: var(--surface);
       border: 1px solid var(--border); border-radius: 20px;
       padding: 22px; display: grid; gap: 14px; text-align: center;
     }
+    .adult-gate-modal { width: min(420px, 100%); border-color: rgba(244, 63, 94, 0.45); padding: 24px; }
     .qpay-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
     .qpay-qr { width: 220px; height: 220px; margin: 0 auto; border-radius: 14px; background: #fff; padding: 10px; object-fit: contain; }
     .qpay-status { font-size: 0.88rem; color: var(--muted); }
@@ -157,7 +166,7 @@
       text-decoration: none; font-size: 0.82rem; font-weight: 600; text-align: left;
     }
     .bank-link img { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
-    .qpay-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .qpay-actions, .adult-gate-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -181,7 +190,10 @@
       </div>
 
       <div class="detail-meta">
-        <div class="eyebrow">Featured Title</div>
+        <div class="eyebrow">
+          <span>Featured Title</span>
+          <span id="detailAdultBadge" class="adult-badge" hidden>+18</span>
+        </div>
         <h1 id="detailTitle">Кино</h1>
         <div class="meta-strip">
           <span class="views-pill" id="detailViewsBadge">👁 0 үзэлт</span>
@@ -243,6 +255,20 @@
     </div>
   </div>
 
+  <div id="adultGateBackdrop" class="adult-gate-backdrop" hidden>
+    <div class="adult-gate-modal" role="dialog" aria-modal="true" aria-labelledby="adultGateTitle">
+      <div class="adult-badge" style="justify-self:center;font-size:0.8rem;padding:4px 12px;">+18</div>
+      <h3 id="adultGateTitle">Насанд хүрэгчдийн хэсэг</h3>
+      <p style="color:var(--muted);font-size:0.9rem;">
+        Энэ кино нь зөвхөн 18 ба түүнээс дээш насныханд зориулагдсан. Та насанд хүрсэн эсэхээ баталгаажуулна уу.
+      </p>
+      <div class="adult-gate-actions">
+        <button type="button" class="accent" id="adultConfirmBtn">Тийм, 18+ настай</button>
+        <button type="button" id="adultCancelBtn">Нүүр рүү буцах</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 
   <script>
@@ -253,6 +279,7 @@
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const FINANCE_KEY = "kinosan_finance_v1";
     const PAID_INVOICES_KEY = "kinosan_paid_invoices_v1";
+    const ADULT_VERIFIED_KEY = "kinosan_adult_verified_v1";
 
     const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
     const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -260,6 +287,7 @@
 
     let pollTimer = null;
     let activePayment = null;
+    let pendingAdultAction = null;
 
     function loadSession() {
       const raw = readJSON(SESSION_KEY, {});
@@ -293,8 +321,34 @@
       return Number.isFinite(n) && n > 0 ? n : DEFAULT_MOVIE_PRICE;
     };
     const isPurchased = m => Boolean(session.contact && getVideoId(m) && new Set(session.purchasedIds).has(getVideoId(m)));
-    // Багцын эрхээр автоматаар үнэгүй нээгдэхгүй, зөвхөн тухайн киног худалдаж авсан бол нээгдэнэ.
     const canWatch = m => isPurchased(m);
+
+    function isAdultMovie(m) {
+      if (!m) return false;
+      if (Boolean(m.is_adult || m.isAdult || m.adult)) return true;
+      const rating = String(m.rating || m.age_rating || m.ageRating || "").toLowerCase();
+      if (rating.includes("18") || rating.includes("nc-17") || rating.includes("xxx")) return true;
+      const rawGenres = Array.isArray(m.genres) ? m.genres : [m.genre];
+      return rawGenres
+        .flatMap(g => String(g || "").split(","))
+        .map(g => g.trim().toLowerCase())
+        .some(g => ["+18", "18+", "adult", "erotic", "насанд хүрэгчдийн"].includes(g));
+    }
+
+    function isAdultVerified() {
+      try { return localStorage.getItem(ADULT_VERIFIED_KEY) === "1"; } catch { return false; }
+    }
+
+    function requireAdultVerification(onVerified, { exitToHomeOnCancel = false } = {}) {
+      if (isAdultVerified()) {
+        onVerified();
+        return;
+      }
+      pendingAdultAction = onVerified;
+      const backdrop = document.getElementById("adultGateBackdrop");
+      backdrop.dataset.exitOnCancel = exitToHomeOnCancel ? "1" : "0";
+      backdrop.hidden = false;
+    }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -419,8 +473,10 @@
       const price = getPrice(movie);
       const genres = Array.isArray(movie.genres) && movie.genres.length ? movie.genres.join(", ") : (movie.genre || "—");
       const poster = getPoster(movie);
+      const adult = isAdultMovie(movie);
 
       document.title = `MNKINO — ${movie.title || "Үзэх"}`;
+      document.getElementById("detailAdultBadge").hidden = !adult;
       document.getElementById("detailTitle").textContent = movie.title || "Кино";
       document.getElementById("detailViewsBadge").textContent = `👁 ${views.toLocaleString("mn-MN")} үзэлт`;
       document.getElementById("detailYear").textContent = movie.year || "";
@@ -452,8 +508,18 @@
       const frame = document.getElementById("playerFrame");
       frame.querySelectorAll("iframe, video").forEach(el => el.remove());
 
+      if (adult && !isAdultVerified()) {
+        lockBox.hidden = false;
+        requireAdultVerification(() => renderMovie(movie), { exitToHomeOnCancel: true });
+        return;
+      }
+
       if (!unlocked) {
         lockBox.hidden = false;
+        document.getElementById("lockTitle").textContent = adult
+          ? "Энэ +18 киног үзэхийн тулд эрх авна уу"
+          : "Энэ киног үзэхийн тулд эрх авна уу";
+        document.getElementById("lockDesc").textContent = `Кино бүрийг QPay-аар төлж нээнэ (${price.toLocaleString()}₮).`;
         return;
       }
       lockBox.hidden = true;
@@ -481,42 +547,69 @@
         setTimeout(() => { location.href = "login.html"; }, 900);
         return;
       }
-      const price = getPrice(currentMovie);
-      const buyBtn = document.getElementById("buyMovieBtn");
-      const watchBtn = document.getElementById("watchNowBtn");
-      const origBuy = buyBtn.textContent;
-      const origWatch = watchBtn.textContent;
 
-      buyBtn.disabled = true;
-      watchBtn.disabled = true;
-      buyBtn.textContent = "Нэхэмжлэх үүсгэж байна...";
+      const proceed = async () => {
+        const price = getPrice(currentMovie);
+        const buyBtn = document.getElementById("buyMovieBtn");
+        const watchBtn = document.getElementById("watchNowBtn");
+        const origBuy = buyBtn.textContent;
+        const origWatch = watchBtn.textContent;
 
-      try {
-        const res = await fetch("/api/qpay-create", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            type: "movie",
-            movieId: getVideoId(currentMovie),
-            movieTitle: currentMovie.title || "Кино",
-            contact: session.contact,
-            customAmount: price
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.invoiceId) {
-          throw new Error(data.error || "Нэхэмжлэх үүсгэхэд алдаа гарлаа.");
+        buyBtn.disabled = true;
+        watchBtn.disabled = true;
+        buyBtn.textContent = "Нэхэмжлэх үүсгэж байна...";
+
+        try {
+          const res = await fetch("/api/qpay-create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "movie",
+              movieId: getVideoId(currentMovie),
+              movieTitle: currentMovie.title || "Кино",
+              contact: session.contact,
+              customAmount: price
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.invoiceId) {
+            throw new Error(data.error || "Нэхэмжлэх үүсгэхэд алдаа гарлаа.");
+          }
+          openQpayModal(currentMovie, price, session.contact, data);
+        } catch (err) {
+          showToast(err.message || "Алдаа гарлаа.");
+        } finally {
+          buyBtn.disabled = false;
+          watchBtn.disabled = false;
+          buyBtn.textContent = origBuy;
+          watchBtn.textContent = origWatch;
         }
-        openQpayModal(currentMovie, price, session.contact, data);
-      } catch (err) {
-        showToast(err.message || "Алдаа гарлаа.");
-      } finally {
-        buyBtn.disabled = false;
-        watchBtn.disabled = false;
-        buyBtn.textContent = origBuy;
-        watchBtn.textContent = origWatch;
+      };
+
+      if (isAdultMovie(currentMovie)) {
+        requireAdultVerification(proceed, { exitToHomeOnCancel: true });
+      } else {
+        proceed();
       }
     }
+
+    document.getElementById("adultConfirmBtn").addEventListener("click", () => {
+      try { localStorage.setItem(ADULT_VERIFIED_KEY, "1"); } catch {}
+      document.getElementById("adultGateBackdrop").hidden = true;
+      const fn = pendingAdultAction;
+      pendingAdultAction = null;
+      if (typeof fn === "function") fn();
+    });
+
+    document.getElementById("adultCancelBtn").addEventListener("click", () => {
+      const backdrop = document.getElementById("adultGateBackdrop");
+      const shouldExit = backdrop.dataset.exitOnCancel === "1";
+      pendingAdultAction = null;
+      backdrop.hidden = true;
+      if (shouldExit) {
+        location.href = "index.html";
+      }
+    });
 
     let currentMovie = findMovie(readJSON(MOVIES_KEY, []));
     renderMovie(currentMovie);
@@ -526,6 +619,13 @@
 
     document.getElementById("watchNowBtn").addEventListener("click", () => {
       if (canWatch(currentMovie)) {
+        if (isAdultMovie(currentMovie) && !isAdultVerified()) {
+          requireAdultVerification(() => {
+            renderMovie(currentMovie);
+            document.getElementById("playerSection").scrollIntoView({ behavior: "smooth" });
+          }, { exitToHomeOnCancel: true });
+          return;
+        }
         document.getElementById("playerSection").scrollIntoView({ behavior: "smooth" });
         return;
       }
