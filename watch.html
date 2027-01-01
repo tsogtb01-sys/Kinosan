@@ -47,6 +47,7 @@
       font: inherit; font-weight: 700; color: var(--text); background: var(--surface);
       border: 1px solid var(--border); border-radius: 999px; padding: 9px 16px; cursor: pointer;
     }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.primary { background: #fff; border-color: #fff; color: #090b10; }
 
@@ -128,10 +129,35 @@
     .lock-box p { color: var(--muted); margin: 8px 0 16px; max-width: 420px; }
 
     .toast {
-      position: fixed; bottom: 22px; right: 22px; z-index: 80;
+      position: fixed; bottom: 22px; right: 22px; z-index: 95;
       background: var(--card); border: 1px solid rgba(229, 9, 20, 0.55);
       padding: 12px 16px; border-radius: 12px; font-size: 0.9rem;
     }
+
+    /* QPay modal */
+    .qpay-backdrop {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px);
+      display: grid; place-items: center; padding: 18px;
+    }
+    .qpay-modal {
+      width: min(440px, 100%); background: var(--surface);
+      border: 1px solid var(--border); border-radius: 20px;
+      padding: 22px; display: grid; gap: 14px; text-align: center;
+    }
+    .qpay-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
+    .qpay-qr { width: 220px; height: 220px; margin: 0 auto; border-radius: 14px; background: #fff; padding: 10px; object-fit: contain; }
+    .qpay-status { font-size: 0.88rem; color: var(--muted); }
+    .qpay-status.paid { color: #86efac; font-weight: 700; }
+    .qpay-banks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 160px; overflow-y: auto; }
+    .bank-link {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+      border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04); color: var(--text);
+      text-decoration: none; font-size: 0.82rem; font-weight: 600; text-align: left;
+    }
+    .bank-link img { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
+    .qpay-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -199,6 +225,24 @@
     </section>
   </main>
 
+  <div id="qpayBackdrop" class="qpay-backdrop" hidden>
+    <div class="qpay-modal" role="dialog" aria-modal="true" aria-labelledby="qpayTitle">
+      <div class="qpay-head">
+        <div>
+          <strong id="qpayTitle">QPay төлбөр</strong>
+          <div id="qpaySubtitle" style="font-size:0.84rem;color:var(--muted);"></div>
+        </div>
+        <button type="button" id="qpayCloseBtn">Хаах</button>
+      </div>
+      <img id="qpayQrImg" class="qpay-qr" alt="QPay QR" hidden />
+      <div id="qpayStatus" class="qpay-status">Төлбөр хүлээж байна...</div>
+      <div id="qpayBanks" class="qpay-banks"></div>
+      <div class="qpay-actions">
+        <button type="button" class="accent" id="qpayCheckBtn">Төлбөр шалгах</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 
   <script>
@@ -208,10 +252,14 @@
     const USERS_KEY = "kinosan_users_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const FINANCE_KEY = "kinosan_finance_v1";
+    const PAID_INVOICES_KEY = "kinosan_paid_invoices_v1";
 
     const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
     const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
     const normContact = c => String(c || "").replace(/\D/g, "");
+
+    let pollTimer = null;
+    let activePayment = null; // { invoiceId, movie, price, contact }
 
     function loadSession() {
       const raw = readJSON(SESSION_KEY, {});
@@ -252,7 +300,7 @@
       const el = document.getElementById("toast");
       el.textContent = msg; el.hidden = false;
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { el.hidden = true; }, 2800);
+      showToast._t = setTimeout(() => { el.hidden = true; }, 3000);
     }
 
     function getPoster(m) {
@@ -265,19 +313,28 @@
         || { id: queryId, bunny_video_id: queryId, title: queryTitle || "Кино" };
     }
 
-    function syncAndRecord(movie, price) {
+    function syncAndRecord(movie, price, invoiceId) {
+      const paidList = readJSON(PAID_INVOICES_KEY, []);
+      if (invoiceId && paidList.includes(invoiceId)) return;
+      if (invoiceId) {
+        paidList.push(invoiceId);
+        saveJSON(PAID_INVOICES_KEY, paidList);
+      }
+
       const vid = getVideoId(movie);
       if (vid) session.purchasedIds = [...new Set([...session.purchasedIds, vid])];
       saveJSON(SESSION_KEY, session);
+
       const users = readJSON(USERS_KEY, []);
       const idx = users.findIndex(u => normContact(u.contact) === normContact(session.contact));
       if (idx >= 0) {
         users[idx].purchasedIds = [...new Set([...(users[idx].purchasedIds || []).map(String), ...session.purchasedIds])];
         saveJSON(USERS_KEY, users);
       }
+
       const logs = readJSON(FINANCE_KEY, []);
       logs.unshift({
-        id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        id: `tx_${invoiceId || Date.now()}`,
         type: "movie_purchase",
         movieId: vid,
         movieTitle: movie.title || "",
@@ -287,6 +344,73 @@
         createdAt: new Date().toISOString()
       });
       saveJSON(FINANCE_KEY, logs);
+    }
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    function closeQpayModal() {
+      stopPolling();
+      activePayment = null;
+      document.getElementById("qpayBackdrop").hidden = true;
+    }
+
+    async function checkPaymentStatus(manual = false) {
+      if (!activePayment?.invoiceId) return;
+      const statusEl = document.getElementById("qpayStatus");
+      try {
+        const res = await fetch(`/api/qpay-status?invoiceId=${encodeURIComponent(activePayment.invoiceId)}`, { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (manual) statusEl.textContent = data.error || "Төлөв шалгахад алдаа гарлаа.";
+          return;
+        }
+        if (data.paid) {
+          stopPolling();
+          statusEl.textContent = "Төлбөр амжилттай баталгаажлаа!";
+          statusEl.classList.add("paid");
+          syncAndRecord(activePayment.movie, activePayment.price, activePayment.invoiceId);
+          renderMovie(activePayment.movie);
+          showToast("Киноны эрх идэвхжлээ!");
+          setTimeout(closeQpayModal, 1400);
+        } else if (manual) {
+          statusEl.textContent = "Төлбөр хараахан орж ирээгүй байна.";
+        }
+      } catch {
+        if (manual) statusEl.textContent = "Сүлжээний алдаа гарлаа.";
+      }
+    }
+
+    function openQpayModal(movie, price, contact, invoice) {
+      activePayment = { invoiceId: invoice.invoiceId, movie, price, contact };
+      document.getElementById("qpayTitle").textContent = `${movie.title || "Кино"} — ${price.toLocaleString()}₮`;
+      document.getElementById("qpaySubtitle").textContent = `Утас: ${contact}`;
+
+      const qrImg = document.getElementById("qpayQrImg");
+      if (invoice.qrImage) {
+        qrImg.src = invoice.qrImage.startsWith("data:") ? invoice.qrImage : `data:image/png;base64,${invoice.qrImage}`;
+        qrImg.hidden = false;
+      } else {
+        qrImg.hidden = true;
+      }
+
+      const statusEl = document.getElementById("qpayStatus");
+      statusEl.className = "qpay-status";
+      statusEl.textContent = "QR уншуулж төлбөрөө хийнэ үү. Автоматаар шалгаж байна...";
+
+      const banksEl = document.getElementById("qpayBanks");
+      const urls = Array.isArray(invoice.urls) ? invoice.urls : [];
+      banksEl.innerHTML = urls.map(u => `
+        <a class="bank-link" href="${u.link}" target="_blank" rel="noopener noreferrer">
+          ${u.logo ? `<img src="${u.logo}" alt="" />` : ""}
+          <span>${u.name || u.description || "Банк"}</span>
+        </a>
+      `).join("");
+
+      document.getElementById("qpayBackdrop").hidden = false;
+      stopPolling();
+      pollTimer = setInterval(() => checkPaymentStatus(false), 3000);
     }
 
     function renderMovie(movie) {
@@ -353,6 +477,9 @@
     let currentMovie = findMovie(readJSON(MOVIES_KEY, []));
     renderMovie(currentMovie);
 
+    document.getElementById("qpayCloseBtn").addEventListener("click", closeQpayModal);
+    document.getElementById("qpayCheckBtn").addEventListener("click", () => checkPaymentStatus(true));
+
     document.getElementById("watchNowBtn").addEventListener("click", () => {
       if (canWatch(currentMovie)) {
         document.getElementById("playerSection").scrollIntoView({ behavior: "smooth" });
@@ -361,17 +488,46 @@
       document.getElementById("buyMovieBtn").click();
     });
 
-    document.getElementById("buyMovieBtn").addEventListener("click", () => {
+    document.getElementById("buyMovieBtn").addEventListener("click", async () => {
       if (!session.contact) {
         showToast("Эхлээд нэвтэрнэ үү.");
-        location.href = "login.html";
+        setTimeout(() => { location.href = "login.html"; }, 900);
         return;
       }
       const price = getPrice(currentMovie);
-      if (!confirm(`"${currentMovie.title}" киног ${price.toLocaleString()}₮-өөр авах уу?`)) return;
-      syncAndRecord(currentMovie, price);
-      renderMovie(currentMovie);
-      showToast("Эрх идэвхжлээ.");
+      const buyBtn = document.getElementById("buyMovieBtn");
+      const watchBtn = document.getElementById("watchNowBtn");
+      const origBuy = buyBtn.textContent;
+      const origWatch = watchBtn.textContent;
+
+      buyBtn.disabled = true;
+      watchBtn.disabled = true;
+      buyBtn.textContent = "Нэхэмжлэх үүсгэж байна...";
+
+      try {
+        const res = await fetch("/api/qpay-create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "movie",
+            movieTitle: currentMovie.title || "Кино",
+            contact: session.contact,
+            customAmount: price
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.invoiceId) {
+          throw new Error(data.error || "Нэхэмжлэх үүсгэхэд алдаа гарлаа.");
+        }
+        openQpayModal(currentMovie, price, session.contact, data);
+      } catch (err) {
+        showToast(err.message || "Алдаа гарлаа.");
+      } finally {
+        buyBtn.disabled = false;
+        watchBtn.disabled = false;
+        buyBtn.textContent = origBuy;
+        watchBtn.textContent = origWatch;
+      }
     });
 
     (async () => {
