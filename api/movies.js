@@ -15,6 +15,15 @@ function normalizeGenre(name) {
   if (lower === "action" || lower === "тулаан" || lower === "тулаант") return "Action";
   if (lower === "comedy" || lower === "инээд" || lower === "инээдмийн") return "Comedy";
   if (lower === "thriller" || lower === "аймшиг" || lower === "триллер") return "Thriller";
+  if (
+    lower === "хятад кино" ||
+    lower === "хятад" ||
+    lower === "china" ||
+    lower === "chinese"
+  ) {
+    return "Хятад кино";
+  }
+  if (lower === "олон ангит" || lower === "series") return "Олон ангит";
   if (lower === "+18" || lower === "18+" || lower === "adult" || lower === "erotic") return "+18";
   return raw;
 }
@@ -91,7 +100,10 @@ export default async function handler(req, res) {
     return map;
   };
 
-  const upsertMeta = async (videoId, { genres, poster_url, clear_poster, description, director, is_adult }) => {
+  const upsertMeta = async (
+    videoId,
+    { genres, poster_url, clear_poster, description, director, is_adult }
+  ) => {
     if (!supabaseUrl || !serviceKey || !videoId) {
       return { row: null, error: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY" };
     }
@@ -136,7 +148,15 @@ export default async function handler(req, res) {
     return { row: row || payload, error: null };
   };
 
-  const mapVideo = (v, metaMap, extraPosterUrl = "", extraGenres = [], extraDirector = "", extraIsAdult = false) => {
+  const mapVideo = (
+    v,
+    metaMap,
+    extraPosterUrl = "",
+    extraGenres = [],
+    extraDirector = "",
+    extraIsAdult = false,
+    extraIsSeries = false
+  ) => {
     const meta = metaMap.get(v.guid) || {};
     const genres = normalizeGenres(
       Array.isArray(meta.genres) && meta.genres.length ? meta.genres : extraGenres
@@ -147,6 +167,7 @@ export default async function handler(req, res) {
     const customPoster = metaPoster || extraPoster;
     const encodedId = encodeURIComponent(v.guid);
     const isAdult = Boolean(meta.is_adult ?? extraIsAdult) || genres.includes("+18");
+    const isSeries = Boolean(meta.is_series ?? extraIsSeries) || genres.includes("Олон ангит");
 
     return {
       id: v.guid,
@@ -157,6 +178,7 @@ export default async function handler(req, res) {
       genre: primaryGenre,
       genres,
       is_adult: isAdult,
+      is_series: isSeries,
       director: meta.director || extraDirector || "",
       description: meta.description || "",
       video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${v.guid}`,
@@ -192,8 +214,18 @@ export default async function handler(req, res) {
     const title = String(body.title || "").trim();
     const existingVideoId = String(body.bunny_video_id || "").trim();
     const rawGenres = normalizeGenres(body.genres || body.genre);
-    const isAdult = Boolean(body.is_adult || body.isAdult || body.adult) || rawGenres.includes("+18");
-    const genres = isAdult && !rawGenres.includes("+18") ? [...rawGenres, "+18"] : rawGenres;
+    const isAdult =
+      Boolean(body.is_adult || body.isAdult || body.adult) || rawGenres.includes("+18");
+    const isSeries =
+      Boolean(body.is_series || body.isSeries || body.series) ||
+      rawGenres.includes("Олон ангит");
+    const genres = [
+      ...new Set([
+        ...rawGenres,
+        ...(isAdult ? ["+18"] : []),
+        ...(isSeries ? ["Олон ангит"] : []),
+      ]),
+    ];
     const requestedPosterUrl = sanitizeUrl(body.poster_url || body.posterUrl || "");
     const clearPoster = Boolean(body.clear_poster || body.clearPoster);
     const description = String(body.description || body.storyline || "").trim();
@@ -233,7 +265,8 @@ export default async function handler(req, res) {
         saved.error ? requestedPosterUrl : "",
         genres,
         director,
-        isAdult
+        isAdult,
+        isSeries
       );
       if (saved.error) mapped.meta_error = saved.error;
       return res.status(200).json(mapped);
@@ -265,7 +298,8 @@ export default async function handler(req, res) {
       saved.error ? requestedPosterUrl : "",
       genres,
       director,
-      isAdult
+      isAdult,
+      isSeries
     );
     if (saved.error) mapped.meta_error = saved.error;
     return res.status(201).json(mapped);
