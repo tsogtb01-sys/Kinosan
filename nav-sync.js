@@ -2,6 +2,7 @@
   const SESSION_KEY = "kinosan_member_v1";
   const MOVIES_KEY = "kinosan_shared_movies_v1";
   const ADULT_GENRE = "+18";
+  const CHINESE_GENRE = "Хятад кино";
   const page = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 
   const GENRE_MAP = {
@@ -16,6 +17,10 @@
     thriller: "Thriller",
     "аймшиг": "Thriller",
     "триллер": "Thriller",
+    "хятад кино": CHINESE_GENRE,
+    "хятад": CHINESE_GENRE,
+    china: CHINESE_GENRE,
+    chinese: CHINESE_GENRE,
     "+18": ADULT_GENRE,
     "18+": ADULT_GENRE,
     adult: ADULT_GENRE,
@@ -68,7 +73,7 @@
   function getDynamicGenres() {
     const movies = safeReadJSON(MOVIES_KEY, []);
     const seen = new Map();
-    for (const g of ["Drama", "Action", "Comedy", "Thriller"]) {
+    for (const g of ["Drama", "Action", "Comedy", "Thriller", CHINESE_GENRE]) {
       seen.set(g.toLowerCase(), g);
     }
     if (Array.isArray(movies)) {
