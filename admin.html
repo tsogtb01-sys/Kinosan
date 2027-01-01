@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex,nofollow" />
-  <title>MNKINO — Админ</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='28'%3EMK%3C/text%3E%3C/svg%3E" />
+  <title>MNDRAMA — Админ</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff2a38'/%3E%3Cstop offset='60%25' stop-color='%23e50914'/%3E%3Cstop offset='100%25' stop-color='%237a0007'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='900' font-size='25' letter-spacing='-1'%3EMD%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.jsdelivr.net/npm/tus-js-client@latest/dist/tus.min.js"></script>
   <style>
     :root {
@@ -34,9 +34,14 @@
       padding: 14px 24px; background: rgba(11, 14, 20, 0.9); backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text); text-decoration: none; }
-    .brand-badge { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; font-size: 0.84rem; }
-    .nav-right { display: flex; gap: 10px; align-items: center; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text); text-decoration: none; letter-spacing: 0.06em; }
+    .brand-badge {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, #ff2a38, #e50914 60%, #7a0007);
+      box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35);
+      display: grid; place-items: center; font-size: 0.8rem; font-weight: 900;
+    }
+    .nav-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .nav-right a, .nav-right button {
       color: var(--text); text-decoration: none; font-size: 0.86rem; font-weight: 600;
       padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); cursor: pointer;
@@ -64,7 +69,8 @@
     .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px; display: grid; gap: 16px; }
     .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .panel h2 { font-size: 1.18rem; }
-    .search-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .filter-row, .search-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .filter-row select { width: auto; min-width: 130px; }
     .search-input { min-width: 260px; }
 
     .chart-legend { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 0.84rem; color: var(--muted); }
@@ -117,7 +123,7 @@
 </head>
 <body>
   <header>
-    <a class="brand" href="index.html"><span class="brand-badge">MK</span><span>MNKINO</span></a>
+    <a class="brand" href="index.html"><span class="brand-badge">MD</span><span>MNDRAMA</span></a>
     <div class="nav-right">
       <span id="adminRoleBadge" class="badge root" hidden></span>
       <button type="button" id="adminLogoutBtn" hidden>Гарах</button>
@@ -138,7 +144,7 @@
   <main id="adminDashboard" hidden>
     <section class="stats">
       <div class="stat-card"><span class="stat-label">Нийт орлого</span><span id="statIncome" class="stat-val pos">0₮</span></div>
-      <div class="stat-card"><span class="stat-label">Нийт зарлага</span><span id="statExpense" class="stat-val neg">0₮</span></div>
+      <div class="stat-card"><span class="stat-label">Нийт зарлага (1% багтсан)</span><span id="statExpense" class="stat-val neg">0₮</span></div>
       <div class="stat-card"><span class="stat-label">Цэвэр ашиг</span><span id="statNet" class="stat-val net">0₮</span></div>
       <div class="stat-card"><span class="stat-label">Нийт кино</span><span id="statMovies" class="stat-val">0</span></div>
       <div class="stat-card"><span class="stat-label">Хэрэглэгч</span><span id="statUsers" class="stat-val">0</span></div>
@@ -148,13 +154,33 @@
     <section class="panel">
       <div class="panel-head">
         <div>
-          <h2>Орлого / Зарлага / Ашгийн график (Автомат)</h2>
-          <p style="color:var(--muted);font-size:0.86rem;">Устгах боломжгүй.</p>
+          <h2>Орлого / Зарлага / Ашгийн график</h2>
+          <p style="color:var(--muted);font-size:0.86rem;">Verify.mn-ий орж ирсэн төлбөр бүрээс 1% автоматаар зарлагад бүртгэгдэнэ. Устгах боломжгүй.</p>
         </div>
-        <div class="chart-legend">
-          <span><i class="legend-dot" style="background:#22c55e;"></i>Орлого</span>
-          <span><i class="legend-dot" style="background:#f87171;"></i>Зарлага</span>
-          <span><i class="legend-dot" style="background:#f59e0b;"></i>Цэвэр ашиг</span>
+        <div class="filter-row">
+          <select id="financeYearFilter" aria-label="Он шүүх">
+            <option value="all">Бүх он</option>
+          </select>
+          <select id="financeMonthFilter" aria-label="Сар шүүх">
+            <option value="all">Бүх сар</option>
+            <option value="01">1-р сар</option>
+            <option value="02">2-р сар</option>
+            <option value="03">3-р сар</option>
+            <option value="04">4-р сар</option>
+            <option value="05">5-р сар</option>
+            <option value="06">6-р сар</option>
+            <option value="07">7-р сар</option>
+            <option value="08">8-р сар</option>
+            <option value="09">9-р сар</option>
+            <option value="10">10-р сар</option>
+            <option value="11">11-р сар</option>
+            <option value="12">12-р сар</option>
+          </select>
+          <div class="chart-legend">
+            <span><i class="legend-dot" style="background:#22c55e;"></i>Орлого</span>
+            <span><i class="legend-dot" style="background:#f87171;"></i>Зарлага</span>
+            <span><i class="legend-dot" style="background:#f59e0b;"></i>Цэвэр ашиг</span>
+          </div>
         </div>
       </div>
       <div class="chart-box"><svg id="financeChart" class="chart-svg" viewBox="0 0 780 240"></svg></div>
@@ -167,10 +193,13 @@
     </section>
 
     <section id="adminAccountsPanel" class="panel" hidden>
-      <h2>Админ эрх олгох & устгах</h2>
+      <div class="panel-head">
+        <h2>Админ эрх олгох &amp; устгах</h2>
+        <span style="color:var(--muted);font-size:0.82rem;">Тэмдэглэл: localStorage дээр хадгалагдах тул тухайн хөтөч дээр нэвтэрнэ.</span>
+      </div>
       <form id="addAdminForm" class="form-grid-admin">
         <input id="aName" type="text" placeholder="Нэр" minlength="2" required />
-        <input id="aPhone" type="tel" placeholder="Дугаар" required />
+        <input id="aPhone" type="tel" placeholder="Дугаар (ж: 99112233)" required />
         <input id="aPin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="PIN" required />
         <button type="submit" class="accent">Админ эрх өгөх</button>
       </form>
@@ -263,6 +292,7 @@
     const EXTEND_PRICE_MNT = 19500;
     const DEFAULT_MOVIE_PRICE_MNT = 4500;
     const MOVIE_UPLOAD_COST_MNT = 0;
+    const VERIFY_FEE_RATE = 0.01;
 
     const ADMINS_KEY = "kinosan_admins_v1";
     const ADMIN_AUTH_KEY = "kinosan_admin_auth_v1";
@@ -271,6 +301,7 @@
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const CLEANED_KEY = "kinosan_legacy_cleaned_v1";
     const FINANCE_KEY = "kinosan_finance_v1";
+    const VERIFY_FEE_APPLIED_KEY = "mndrama_verify_fee_applied_v1";
     const DB_NAME = "kinosan_media_db";
     const STORE_NAME = "videos";
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -278,38 +309,27 @@
     const MOVIES_API = "/api/movies";
     const CREATE_UPLOAD_API = "/api/create-upload";
     const UPLOAD_POSTER_API = "/api/upload-poster";
-    const ADMIN_API_KEY_STORAGE = "mnkino_admin_api_key";
+    const ADMIN_API_KEY_STORAGE = "mndrama_admin_api_key";
 
     const GENRE_MAP = {
-      drama: "Drama",
-      "драм": "Drama",
-      action: "Action",
-      "тулаан": "Action",
-      "тулаант": "Action",
-      comedy: "Comedy",
-      "инээд": "Comedy",
-      "инээдмийн": "Comedy",
-      thriller: "Thriller",
-      "аймшиг": "Thriller",
-      "триллер": "Thriller",
+      drama: "Drama", "драм": "Drama",
+      action: "Action", "тулаан": "Action", "тулаант": "Action",
+      comedy: "Comedy", "инээд": "Comedy", "инээдмийн": "Comedy",
+      thriller: "Thriller", "аймшиг": "Thriller", "триллер": "Thriller",
     };
 
     function normalizeGenres(input) {
       const list = Array.isArray(input) ? input : [input];
       return [...new Set(
-        list
-          .flatMap((v) => String(v || "").split(","))
-          .map((v) => v.trim())
-          .filter(Boolean)
+        list.flatMap((v) => String(v || "").split(","))
+          .map((v) => v.trim()).filter(Boolean)
           .map((v) => GENRE_MAP[v.toLowerCase()] || v)
       )];
     }
-
     function normalizeViews(raw) {
       const n = Number(String(raw ?? "").replace(/[^\d.-]/g, ""));
       return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
     }
-
     function normalizePrice(raw) {
       const str = String(raw ?? "").trim();
       if (!str) return DEFAULT_MOVIE_PRICE_MNT;
@@ -332,6 +352,7 @@
       if (d.length === 8) return `+976${d}`;
       return String(raw || "").trim();
     };
+    const normalizePin = raw => String(raw ?? "").replace(/\D/g, "").slice(0, 4);
     const showToast = m => {
       const el = document.getElementById("toast");
       el.textContent = m; el.hidden = false;
@@ -343,6 +364,343 @@
     if (!localStorage.getItem(CLEANED_KEY)) {
       localStorage.removeItem(MOVIES_KEY);
       localStorage.setItem(CLEANED_KEY, "1");
+    }
+
+    function currentMonthKey(offsetMonths = 0) {
+      const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offsetMonths);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function recordFinanceAuto(type, note, amount, opts = {}) {
+      const num = Number(amount || 0);
+      if (!num) return null;
+      const items = readJSON(FINANCE_KEY, []);
+      const month = opts.month || currentMonthKey(0);
+      const txId = opts.txId || `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      if (opts.dedupKey && items.some(i => i.dedupKey === opts.dedupKey)) return null;
+
+      const entry = {
+        id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        txId,
+        dedupKey: opts.dedupKey || undefined,
+        type,
+        month,
+        note,
+        amount: num,
+        auto: true,
+        source: opts.source || undefined,
+      };
+      items.unshift(entry);
+      saveJSON(FINANCE_KEY, items);
+
+      if (type === "income" && opts.applyVerifyFee !== false) {
+        const fee = Math.round(num * VERIFY_FEE_RATE);
+        if (fee > 0) {
+          const applied = new Set(readJSON(VERIFY_FEE_APPLIED_KEY, []));
+          const feeKey = `verify_fee_${txId}`;
+          if (!applied.has(feeKey)) {
+            applied.add(feeKey);
+            saveJSON(VERIFY_FEE_APPLIED_KEY, [...applied]);
+            recordFinanceAuto(
+              "expense",
+              `verify.mn 1% шимтгэл (${note})`,
+              fee,
+              { month, source: "verify.mn", applyVerifyFee: false, dedupKey: feeKey }
+            );
+          }
+        }
+      }
+      return entry;
+    }
+
+    function syncExistingVerifyFees() {
+      const items = readJSON(FINANCE_KEY, []);
+      const applied = new Set(readJSON(VERIFY_FEE_APPLIED_KEY, []));
+      let changed = false;
+
+      const normalized = items.map(i => {
+        const isMoviePurchase = i.type === "movie_purchase";
+        const type = isMoviePurchase ? "income" : i.type;
+        const month = i.month || (i.createdAt ? String(i.createdAt).slice(0, 7) : currentMonthKey(0));
+        const note = i.note || (isMoviePurchase ? `${i.userContact || ""} кино: ${i.movieTitle || ""}`.trim() : "");
+        const txId = i.txId || i.id || `legacy_${month}_${note}_${i.amount}`;
+        return { ...i, type, month, note, txId };
+      });
+
+      const toAdd = [];
+      for (const item of normalized) {
+        if (item.type !== "income" || item.source === "verify.mn") continue;
+        const feeKey = `verify_fee_${item.txId}`;
+        const alreadyInList = normalized.some(x => x.dedupKey === feeKey || (x.type === "expense" && x.note.includes(`(${item.txId})`)));
+        if (applied.has(feeKey) || alreadyInList) continue;
+        const fee = Math.round(Number(item.amount || 0) * VERIFY_FEE_RATE);
+        if (fee > 0) {
+          applied.add(feeKey);
+          toAdd.push({
+            id: `auto_fee_${item.txId}`,
+            txId: feeKey,
+            dedupKey: feeKey,
+            type: "expense",
+            month: item.month,
+            note: `verify.mn 1% шимтгэл (${item.note})`,
+            amount: fee,
+            auto: true,
+            source: "verify.mn",
+          });
+          changed = true;
+        }
+      }
+
+      if (toAdd.length) {
+        saveJSON(FINANCE_KEY, [...toAdd, ...normalized]);
+        saveJSON(VERIFY_FEE_APPLIED_KEY, [...applied]);
+      } else if (changed) {
+        saveJSON(VERIFY_FEE_APPLIED_KEY, [...applied]);
+      }
+      return toAdd.length ? [...toAdd, ...normalized] : normalized;
+    }
+
+    function getAdmins() {
+      const rootEntry = { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, pin: SUPER_ADMIN_PIN, isRoot: true };
+      const list = readJSON(ADMINS_KEY, null);
+      if (!Array.isArray(list) || !list.length) { saveJSON(ADMINS_KEY, [rootEntry]); return [rootEntry]; }
+      if (!list.some(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE)) {
+        const updated = [rootEntry, ...list];
+        saveJSON(ADMINS_KEY, updated);
+        return updated;
+      }
+      return list;
+    }
+
+    const getAdminAuth = () => readJSON(ADMIN_AUTH_KEY, null);
+    const isAdminAuthed = () => {
+      const auth = getAdminAuth();
+      if (!auth?.phone) return false;
+      const phone = normalizePhone(auth.phone);
+      if (phone === SUPER_ADMIN_PHONE) return true;
+      return getAdmins().some(a => normalizePhone(a.phone) === phone);
+    };
+    const isSuperAdmin = () => normalizePhone(getAdminAuth()?.phone) === SUPER_ADMIN_PHONE;
+
+    function applyAdminGate() {
+      const authed = isAdminAuthed();
+      if (!authed && localStorage.getItem(ADMIN_AUTH_KEY)) {
+        localStorage.removeItem(ADMIN_AUTH_KEY);
+      }
+      const superMode = isSuperAdmin();
+      const auth = getAdminAuth();
+
+      document.getElementById("adminGate").hidden = authed;
+      document.getElementById("adminDashboard").hidden = !authed;
+      document.getElementById("adminLogoutBtn").hidden = !authed;
+      document.getElementById("adminAccountsPanel").hidden = !superMode;
+
+      const badge = document.getElementById("adminRoleBadge");
+      badge.hidden = !authed;
+      if (authed) {
+        badge.textContent = superMode ? "ҮНДСЭН АДМИН" : `АДМИН · ${auth.name || auth.phone}`;
+        renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies();
+      }
+    }
+
+    document.getElementById("adminLoginForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const phone = normalizePhone(document.getElementById("adminPhoneInput").value);
+      const pin = normalizePin(document.getElementById("adminPinInput").value);
+      const err = document.getElementById("adminGateError");
+      const admins = getAdmins();
+      const isRootLogin = phone === SUPER_ADMIN_PHONE && pin === SUPER_ADMIN_PIN;
+      const found = isRootLogin
+        ? admins.find(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE) || { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, isRoot: true }
+        : admins.find(a => normalizePhone(a.phone) === phone && normalizePin(a.pin) === pin);
+      if (!found) { err.textContent = "Нэвтрэх мэдээлэл буруу байна."; return; }
+      err.textContent = "";
+      saveJSON(ADMIN_AUTH_KEY, { phone: isRootLogin ? SUPER_ADMIN_PHONE : normalizePhone(found.phone), name: found.name, isRoot: isRootLogin || Boolean(found.isRoot) });
+      applyAdminGate();
+    });
+
+    document.getElementById("adminLogoutBtn").addEventListener("click", () => {
+      localStorage.removeItem(ADMIN_AUTH_KEY);
+      applyAdminGate();
+    });
+
+    document.getElementById("addAdminForm").addEventListener("submit", e => {
+      e.preventDefault();
+      if (!isSuperAdmin()) return;
+      const name = document.getElementById("aName").value.trim();
+      const phone = normalizePhone(document.getElementById("aPhone").value);
+      const pin = normalizePin(document.getElementById("aPin").value);
+      if (!/^\+976\d{8}$/.test(phone) || !/^\d{4}$/.test(pin)) { showToast("Дугаар эсвэл 4 оронтой PIN буруу."); return; }
+      const admins = getAdmins();
+      if (admins.some(a => normalizePhone(a.phone) === phone)) { showToast("Аль хэдийн бүртгэлтэй."); return; }
+      admins.push({ name, phone, pin, isRoot: false });
+      saveJSON(ADMINS_KEY, admins);
+      e.target.reset();
+      renderAdmins();
+      showToast("Админ эрх олголоо.");
+    });
+
+    document.getElementById("adminsBody").addEventListener("click", e => {
+      if (!isSuperAdmin()) return;
+      const btn = e.target.closest("[data-del-admin]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.delAdmin);
+      if (Number.isNaN(idx)) return;
+      const admins = getAdmins();
+      const target = admins[idx];
+      if (!target || target.isRoot || normalizePhone(target.phone) === SUPER_ADMIN_PHONE) return;
+      if (!confirm(`${target.phone} эрхийг хасах уу?`)) return;
+      admins.splice(idx, 1);
+      saveJSON(ADMINS_KEY, admins);
+      renderAdmins();
+    });
+
+    function renderAdmins() {
+      const admins = getAdmins();
+      document.getElementById("adminsBody").innerHTML = admins.map((a, idx) => {
+        const isRoot = Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE;
+        return `<tr><td><strong>${escAttr(a.name || "—")}</strong></td><td>${isRoot ? SUPER_ADMIN_PHONE : escAttr(a.phone)}</td><td><span class="badge ${isRoot ? "root" : "active"}">${isRoot ? "Үндсэн" : "Админ"}</span></td><td>${isRoot ? "—" : `<button type="button" class="danger" data-del-admin="${idx}">Эрх хасах</button>`}</td></tr>`;
+      }).join("");
+    }
+
+    function openMediaDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME); };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    const getVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readonly"); const req = tx.objectStore(STORE_NAME).get(id); req.onsuccess = () => r(req.result || null); req.onerror = () => j(req.error); }); };
+
+    function renderFinanceAndChart() {
+      const items = syncExistingVerifyFees();
+      const yearSel = document.getElementById("financeYearFilter");
+      const monthSel = document.getElementById("financeMonthFilter");
+
+      const years = [...new Set(items.map(i => String(i.month || "").slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
+      const curYear = yearSel.value || "all";
+      yearSel.innerHTML = `<option value="all">Бүх он</option>` + years.map(y => `<option value="${y}">${y} он</option>`).join("");
+      yearSel.value = years.includes(curYear) ? curYear : "all";
+
+      const selectedYear = yearSel.value;
+      const selectedMonth = monthSel.value;
+
+      const filtered = items.filter(i => {
+        const [y, m] = String(i.month || "").split("-");
+        if (selectedYear !== "all" && y !== selectedYear) return false;
+        if (selectedMonth !== "all" && m !== selectedMonth) return false;
+        return true;
+      });
+
+      const totalIncome = filtered.filter(i => i.type === "income").reduce((s, i) => s + Number(i.amount || 0), 0);
+      const totalExpense = filtered.filter(i => i.type === "expense").reduce((s, i) => s + Number(i.amount || 0), 0);
+      const net = totalIncome - totalExpense;
+      document.getElementById("statIncome").textContent = fmtMnt(totalIncome);
+      document.getElementById("statExpense").textContent = fmtMnt(totalExpense);
+      const netEl = document.getElementById("statNet");
+      netEl.textContent = fmtMnt(net); netEl.className = `stat-val ${net >= 0 ? "pos" : "neg"}`;
+
+      let months;
+      if (selectedYear !== "all" && selectedMonth === "all") {
+        months = Array.from({ length: 12 }, (_, idx) => `${selectedYear}-${String(idx + 1).padStart(2, "0")}`);
+      } else if (selectedYear !== "all" && selectedMonth !== "all") {
+        months = [`${selectedYear}-${selectedMonth}`];
+      } else if (selectedYear === "all" && selectedMonth !== "all") {
+        months = [...new Set(items.map(i => i.month).filter(m => m && m.endsWith(`-${selectedMonth}`)))].sort();
+        if (!months.length) months = [currentMonthKey(0)];
+      } else {
+        const allMonths = [...new Set(items.map(i => i.month).filter(Boolean))].sort();
+        months = allMonths.length ? allMonths.slice(-6) : [-5, -4, -3, -2, -1, 0].map(o => currentMonthKey(o));
+      }
+
+      const series = months.map(m => {
+        const inc = filtered.filter(i => i.type === "income" && i.month === m).reduce((s, i) => s + Number(i.amount || 0), 0);
+        const exp = filtered.filter(i => i.type === "expense" && i.month === m).reduce((s, i) => s + Number(i.amount || 0), 0);
+        return { month: m, inc, exp, net: inc - exp };
+      });
+      const maxVal = Math.max(100000, ...series.flatMap(s => [s.inc, s.exp, Math.abs(s.net)]));
+      const svg = document.getElementById("financeChart");
+      const width = 780, height = 240, padLeft = 64, padRight = 24, padTop = 20, padBottom = 38;
+      const plotW = width - padLeft - padRight, plotH = height - padTop - padBottom, stepX = plotW / Math.max(1, series.length);
+      const gridLines = [0, 0.25, 0.5, 0.75, 1].map(r => {
+        const y = padTop + plotH * (1 - r);
+        return `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" /><text x="${padLeft - 10}" y="${y + 4}" text-anchor="end" fill="#8f99ab" font-size="11">${Math.round((maxVal * r) / 1000)}k</text>`;
+      }).join("");
+      const bars = series.map((s, idx) => {
+        const barW = Math.min(26, stepX * 0.28), incH = (s.inc / maxVal) * plotH, expH = (s.exp / maxVal) * plotH, cx = padLeft + idx * stepX + stepX / 2;
+        return `<rect x="${cx - barW - 3}" y="${padTop + plotH - incH}" width="${barW}" height="${incH}" rx="5" fill="#22c55e" opacity="0.9" /><rect x="${cx + 3}" y="${padTop + plotH - expH}" width="${barW}" height="${expH}" rx="5" fill="#f87171" opacity="0.9" /><text x="${cx}" y="${height - 14}" text-anchor="middle" fill="#9aa4b5" font-size="11">${s.month}</text>`;
+      }).join("");
+      const points = series.map((s, idx) => `${padLeft + idx * stepX + stepX / 2},${padTop + plotH - (Math.max(0, s.net) / maxVal) * plotH}`).join(" ");
+      const dots = series.map((s, idx) => `<circle cx="${padLeft + idx * stepX + stepX / 2}" cy="${padTop + plotH - (Math.max(0, s.net) / maxVal) * plotH}" r="4.5" fill="#f59e0b" stroke="#090b10" stroke-width="1.5" />`).join("");
+      svg.innerHTML = `${gridLines}${bars}<polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${points}" />${dots}`;
+      document.getElementById("financeBody").innerHTML = filtered.length
+        ? filtered.map(item => `<tr><td><span class="badge ${item.type}">${item.type === "income" ? "Орлого" : "Зарлага"}</span></td><td>${escAttr(item.month)}</td><td>${escAttr(item.note)}</td><td><strong>${item.type === "income" ? "+" : "-"}${fmtMnt(item.amount)}</strong></td></tr>`).join("")
+        : `<tr><td colspan="4" style="color:var(--muted);">Сонгосон шүүлтүүрт гүйлгээ алга.</td></tr>`;
+    }
+
+    document.getElementById("financeYearFilter").addEventListener("change", renderFinanceAndChart);
+    document.getElementById("financeMonthFilter").addEventListener("change", renderFinanceAndChart);
+
+    function renderUsers() {
+      const users = readJSON(USERS_KEY, []);
+      const now = Date.now();
+      const isActive = u => Boolean(u?.permanent) || (Number(u?.expiresAt) || 0) > now;
+      document.getElementById("statUsers").textContent = users.length;
+      document.getElementById("statActive").textContent = users.filter(isActive).length;
+      const qRaw = document.getElementById("userSearchInput").value.trim().toLowerCase();
+      const qDigits = digitsOnly(qRaw);
+      const filtered = users.map((user, idx) => ({ user, idx })).filter(({ user }) => !qRaw || String(user.name || "").toLowerCase().includes(qRaw) || (qDigits ? digitsOnly(user.contact).includes(qDigits) : String(user.contact || "").toLowerCase().includes(qRaw)));
+      document.getElementById("usersBody").innerHTML = filtered.length
+        ? filtered.map(({ user: u, idx }) => {
+            const active = isActive(u);
+            const statusText = u.permanent ? "Үүрдийн эрх" : (active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй");
+            return `<tr><td><strong>${escAttr(u.name || "—")}</strong></td><td>${escAttr(u.contact || "—")}</td><td>${escAttr(u.pin || "—")}</td><td><span class="badge ${active ? "active" : ""}">${statusText}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" class="revoke" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
+          }).join("")
+        : `<tr><td colspan="5" style="color:var(--muted);">Хэрэглэгч байхгүй.</td></tr>`;
+    }
+
+    async function renderMovies() {
+      const tbody = document.getElementById("moviesBody");
+      let movies = [];
+      try {
+        movies = await apiListMovies();
+        cachedMovies = movies;
+        saveJSON(MOVIES_KEY, movies);
+      } catch (err) {
+        console.error(err);
+        movies = readJSON(MOVIES_KEY, []);
+        cachedMovies = movies;
+        showToast("API-аас кино уншихад алдаа гарлаа.");
+      }
+
+      document.getElementById("statMovies").textContent = movies.length;
+      tbody.innerHTML = movies.length
+        ? movies.map((m, idx) => {
+            const videoUrl = m.video_url || m.videoUrl || "";
+            const fileName = m.file_name || m.fileName || "";
+            const mediaId = m.media_id || m.mediaId || "";
+            const poster = m.custom_poster_url || m.poster_url || m.poster || "";
+            const srcLabel = m.bunny_video_id ? "Bunny Stream" : (videoUrl ? "URL" : (fileName || "—"));
+            const canPlay = Boolean(m.bunny_video_id || videoUrl || mediaId);
+            const posterCell = poster ? `<img class="thumb-poster" src="${escAttr(poster)}" alt="${escAttr(m.title || "")}" />` : `<span class="badge">—</span>`;
+            const genreText = Array.isArray(m.genres) && m.genres.length ? normalizeGenres(m.genres).join(", ") : (normalizeGenres(m.genre)[0] || m.genre || "—");
+            const priceVal = normalizePrice(m.price ?? m.rental_price ?? m.amount);
+            const viewsCount = normalizeViews(m.views ?? m.view_count ?? m.views_count);
+            return `<tr><td>${posterCell}</td><td><strong>${escAttr(m.title)}</strong></td><td>${escAttr(m.duration || "—")}</td><td>${escAttr(genreText)}</td><td>${escAttr(m.director || "—")}</td><td>${fmtMnt(priceVal)}</td><td>${viewsCount.toLocaleString("mn-MN")}</td><td>${escAttr(srcLabel)}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${escAttr(m.id ?? "")}" data-del-movie="${idx}">Устгах</button></td></tr>`;
+          }).join("")
+        : `<tr><td colspan="9" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
+    }
+
+    function syncSessionForUser(user) {
+      const session = readJSON(SESSION_KEY, null);
+      if (session && digitsOnly(session.contact) === digitsOnly(user.contact)) {
+        session.expiresAt = user.expiresAt || 0;
+        session.permanent = Boolean(user.permanent);
+        session.name = user.name;
+        saveJSON(SESSION_KEY, session);
+      }
     }
 
     function getAdminApiKey() {
@@ -449,230 +807,6 @@
       if (!res.ok) throw new Error(`DELETE /api/movies -> ${res.status}`);
     }
 
-    function currentMonthKey(offsetMonths = 0) {
-      const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offsetMonths);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    }
-
-    function recordFinanceAuto(type, note, amount) {
-      const num = Number(amount || 0);
-      if (!num) return;
-      const items = readJSON(FINANCE_KEY, []);
-      items.unshift({ id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, type, month: currentMonthKey(0), note, amount: num, auto: true });
-      saveJSON(FINANCE_KEY, items);
-    }
-
-    function getAdmins() {
-      const rootEntry = { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, pin: SUPER_ADMIN_PIN, isRoot: true };
-      const list = readJSON(ADMINS_KEY, null);
-      if (!Array.isArray(list) || !list.length) { saveJSON(ADMINS_KEY, [rootEntry]); return [rootEntry]; }
-      if (!list.some(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE)) {
-        const updated = [rootEntry, ...list];
-        saveJSON(ADMINS_KEY, updated);
-        return updated;
-      }
-      return list;
-    }
-
-    const getAdminAuth = () => readJSON(ADMIN_AUTH_KEY, null);
-    const isAdminAuthed = () => Boolean(getAdminAuth()?.phone);
-    const isSuperAdmin = () => normalizePhone(getAdminAuth()?.phone) === SUPER_ADMIN_PHONE;
-
-    function applyAdminGate() {
-      const authed = isAdminAuthed();
-      const superMode = isSuperAdmin();
-      const auth = getAdminAuth();
-
-      document.getElementById("adminGate").hidden = authed;
-      document.getElementById("adminDashboard").hidden = !authed;
-      document.getElementById("adminLogoutBtn").hidden = !authed;
-      document.getElementById("adminAccountsPanel").hidden = !superMode;
-
-      const badge = document.getElementById("adminRoleBadge");
-      badge.hidden = !authed;
-      if (authed) {
-        badge.textContent = superMode ? "ҮНДСЭН АДМИН" : `АДМИН · ${auth.name || auth.phone}`;
-        renderFinanceAndChart(); renderAdmins(); renderUsers(); renderMovies();
-      }
-    }
-
-    document.getElementById("adminLoginForm").addEventListener("submit", e => {
-      e.preventDefault();
-      const phone = normalizePhone(document.getElementById("adminPhoneInput").value);
-      const pin = document.getElementById("adminPinInput").value.trim();
-      const err = document.getElementById("adminGateError");
-      const admins = getAdmins();
-      const isRootLogin = phone === SUPER_ADMIN_PHONE && pin === SUPER_ADMIN_PIN;
-      const found = isRootLogin
-        ? admins.find(a => Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE) || { name: "Үндсэн Админ", phone: SUPER_ADMIN_PHONE, isRoot: true }
-        : admins.find(a => normalizePhone(a.phone) === phone && String(a.pin) === pin);
-      if (!found) { err.textContent = "Нэвтрэх мэдээлэл буруу байна."; return; }
-      err.textContent = "";
-      saveJSON(ADMIN_AUTH_KEY, { phone: isRootLogin ? SUPER_ADMIN_PHONE : normalizePhone(found.phone), name: found.name, isRoot: isRootLogin || Boolean(found.isRoot) });
-      applyAdminGate();
-    });
-
-    document.getElementById("adminLogoutBtn").addEventListener("click", () => {
-      localStorage.removeItem(ADMIN_AUTH_KEY);
-      applyAdminGate();
-    });
-
-    document.getElementById("addAdminForm").addEventListener("submit", e => {
-      e.preventDefault();
-      if (!isSuperAdmin()) return;
-      const name = document.getElementById("aName").value.trim();
-      const phone = normalizePhone(document.getElementById("aPhone").value);
-      const pin = document.getElementById("aPin").value.trim();
-      if (!/^\+976\d{8}$/.test(phone) || !/^\d{4}$/.test(pin)) { showToast("Дугаар эсвэл PIN буруу."); return; }
-      const admins = getAdmins();
-      if (admins.some(a => normalizePhone(a.phone) === phone)) { showToast("Аль хэдийн бүртгэлтэй."); return; }
-      admins.push({ name, phone, pin, isRoot: false });
-      saveJSON(ADMINS_KEY, admins);
-      e.target.reset();
-      renderAdmins();
-      showToast("Админ эрх олголоо.");
-    });
-
-    document.getElementById("adminsBody").addEventListener("click", e => {
-      if (!isSuperAdmin()) return;
-      const btn = e.target.closest("[data-del-admin]");
-      if (!btn) return;
-      const idx = Number(btn.dataset.delAdmin);
-      if (Number.isNaN(idx)) return;
-      const admins = getAdmins();
-      const target = admins[idx];
-      if (!target || target.isRoot || normalizePhone(target.phone) === SUPER_ADMIN_PHONE) return;
-      if (!confirm(`${target.phone} эрхийг хасах уу?`)) return;
-      admins.splice(idx, 1);
-      saveJSON(ADMINS_KEY, admins);
-      renderAdmins();
-    });
-
-    function renderAdmins() {
-      const admins = getAdmins();
-      document.getElementById("adminsBody").innerHTML = admins.map((a, idx) => {
-        const isRoot = Boolean(a.isRoot) || normalizePhone(a.phone) === SUPER_ADMIN_PHONE;
-        return `<tr><td><strong>${escAttr(a.name || "—")}</strong></td><td>${isRoot ? SUPER_ADMIN_PHONE : escAttr(a.phone)}</td><td><span class="badge ${isRoot ? "root" : "active"}">${isRoot ? "Үндсэн" : "Админ"}</span></td><td>${isRoot ? "—" : `<button type="button" class="danger" data-del-admin="${idx}">Эрх хасах</button>`}</td></tr>`;
-      }).join("");
-    }
-
-    function openMediaDB() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME); };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-    const getVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readonly"); const req = tx.objectStore(STORE_NAME).get(id); req.onsuccess = () => r(req.result || null); req.onerror = () => j(req.error); }); };
-
-    function renderFinanceAndChart() {
-      const rawItems = readJSON(FINANCE_KEY, []);
-      const items = rawItems.map(i => {
-        const isMoviePurchase = i.type === "movie_purchase";
-        const type = isMoviePurchase ? "income" : i.type;
-        const month = i.month || (i.createdAt ? String(i.createdAt).slice(0, 7) : currentMonthKey(0));
-        const note = i.note || (isMoviePurchase ? `${i.userContact || ""} кино: ${i.movieTitle || ""}`.trim() : "");
-        return { ...i, type, month, note };
-      });
-      const totalIncome = items.filter(i => i.type === "income").reduce((s, i) => s + Number(i.amount || 0), 0);
-      const totalExpense = items.filter(i => i.type === "expense").reduce((s, i) => s + Number(i.amount || 0), 0);
-      const net = totalIncome - totalExpense;
-      document.getElementById("statIncome").textContent = fmtMnt(totalIncome);
-      document.getElementById("statExpense").textContent = fmtMnt(totalExpense);
-      const netEl = document.getElementById("statNet");
-      netEl.textContent = fmtMnt(net); netEl.className = `stat-val ${net >= 0 ? "pos" : "neg"}`;
-
-      const months = [-5, -4, -3, -2, -1, 0].map(offset => currentMonthKey(offset));
-      const series = months.map(m => {
-        const inc = items.filter(i => i.type === "income" && i.month === m).reduce((s, i) => s + Number(i.amount || 0), 0);
-        const exp = items.filter(i => i.type === "expense" && i.month === m).reduce((s, i) => s + Number(i.amount || 0), 0);
-        return { month: m, inc, exp, net: inc - exp };
-      });
-      const maxVal = Math.max(100000, ...series.flatMap(s => [s.inc, s.exp, Math.abs(s.net)]));
-      const svg = document.getElementById("financeChart");
-      const width = 780, height = 240, padLeft = 64, padRight = 24, padTop = 20, padBottom = 38;
-      const plotW = width - padLeft - padRight, plotH = height - padTop - padBottom, stepX = plotW / series.length;
-      const gridLines = [0, 0.25, 0.5, 0.75, 1].map(r => {
-        const y = padTop + plotH * (1 - r);
-        return `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" /><text x="${padLeft - 10}" y="${y + 4}" text-anchor="end" fill="#8f99ab" font-size="11">${Math.round((maxVal * r) / 1000)}k</text>`;
-      }).join("");
-      const bars = series.map((s, idx) => {
-        const barW = Math.min(26, stepX * 0.28), incH = (s.inc / maxVal) * plotH, expH = (s.exp / maxVal) * plotH, cx = padLeft + idx * stepX + stepX / 2;
-        return `<rect x="${cx - barW - 3}" y="${padTop + plotH - incH}" width="${barW}" height="${incH}" rx="5" fill="#22c55e" opacity="0.9" /><rect x="${cx + 3}" y="${padTop + plotH - expH}" width="${barW}" height="${expH}" rx="5" fill="#f87171" opacity="0.9" /><text x="${cx}" y="${height - 14}" text-anchor="middle" fill="#9aa4b5" font-size="11">${s.month}</text>`;
-      }).join("");
-      const points = series.map((s, idx) => `${padLeft + idx * stepX + stepX / 2},${padTop + plotH - (Math.max(0, s.net) / maxVal) * plotH}`).join(" ");
-      const dots = series.map((s, idx) => `<circle cx="${padLeft + idx * stepX + stepX / 2}" cy="${padTop + plotH - (Math.max(0, s.net) / maxVal) * plotH}" r="4.5" fill="#f59e0b" stroke="#090b10" stroke-width="1.5" />`).join("");
-      svg.innerHTML = `${gridLines}${bars}<polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${points}" />${dots}`;
-      document.getElementById("financeBody").innerHTML = items.length
-        ? items.map(item => `<tr><td><span class="badge ${item.type}">${item.type === "income" ? "Орлого" : "Зарлага"}</span></td><td>${escAttr(item.month)}</td><td>${escAttr(item.note)}</td><td><strong>${item.type === "income" ? "+" : "-"}${fmtMnt(item.amount)}</strong></td></tr>`).join("")
-        : `<tr><td colspan="4" style="color:var(--muted);">Хоосон байна.</td></tr>`;
-    }
-
-    function renderUsers() {
-      const users = readJSON(USERS_KEY, []);
-      const now = Date.now();
-      const isActive = u => Boolean(u?.permanent) || (Number(u?.expiresAt) || 0) > now;
-      document.getElementById("statUsers").textContent = users.length;
-      document.getElementById("statActive").textContent = users.filter(isActive).length;
-      const qRaw = document.getElementById("userSearchInput").value.trim().toLowerCase();
-      const qDigits = digitsOnly(qRaw);
-      const filtered = users.map((user, idx) => ({ user, idx })).filter(({ user }) => !qRaw || String(user.name || "").toLowerCase().includes(qRaw) || (qDigits ? digitsOnly(user.contact).includes(qDigits) : String(user.contact || "").toLowerCase().includes(qRaw)));
-      document.getElementById("usersBody").innerHTML = filtered.length
-        ? filtered.map(({ user: u, idx }) => {
-            const active = isActive(u);
-            const statusText = u.permanent ? "Үүрдийн эрх" : (active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй");
-            return `<tr><td><strong>${escAttr(u.name || "—")}</strong></td><td>${escAttr(u.contact || "—")}</td><td>${escAttr(u.pin || "—")}</td><td><span class="badge ${active ? "active" : ""}">${statusText}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" class="revoke" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
-          }).join("")
-        : `<tr><td colspan="5" style="color:var(--muted);">Хэрэглэгч байхгүй.</td></tr>`;
-    }
-
-    async function renderMovies() {
-      const tbody = document.getElementById("moviesBody");
-      let movies = [];
-      try {
-        movies = await apiListMovies();
-        cachedMovies = movies;
-        saveJSON(MOVIES_KEY, movies);
-      } catch (err) {
-        console.error(err);
-        movies = readJSON(MOVIES_KEY, []);
-        cachedMovies = movies;
-        showToast("API-аас кино уншихад алдаа гарлаа.");
-      }
-
-      document.getElementById("statMovies").textContent = movies.length;
-      tbody.innerHTML = movies.length
-        ? movies.map((m, idx) => {
-            const videoUrl = m.video_url || m.videoUrl || "";
-            const fileName = m.file_name || m.fileName || "";
-            const mediaId = m.media_id || m.mediaId || "";
-            const poster = m.custom_poster_url || m.poster_url || m.poster || "";
-            const srcLabel = m.bunny_video_id ? "Bunny Stream" : (videoUrl ? "URL" : (fileName || "—"));
-            const canPlay = Boolean(m.bunny_video_id || videoUrl || mediaId);
-            const posterCell = poster
-              ? `<img class="thumb-poster" src="${escAttr(poster)}" alt="${escAttr(m.title || "")}" />`
-              : `<span class="badge">—</span>`;
-            const genreText = Array.isArray(m.genres) && m.genres.length
-              ? normalizeGenres(m.genres).join(", ")
-              : (normalizeGenres(m.genre)[0] || m.genre || "—");
-            const priceVal = normalizePrice(m.price ?? m.rental_price ?? m.amount);
-            const viewsCount = normalizeViews(m.views ?? m.view_count ?? m.views_count);
-            return `<tr><td>${posterCell}</td><td><strong>${escAttr(m.title)}</strong></td><td>${escAttr(m.duration || "—")}</td><td>${escAttr(genreText)}</td><td>${escAttr(m.director || "—")}</td><td>${fmtMnt(priceVal)}</td><td>${viewsCount.toLocaleString("mn-MN")}</td><td>${escAttr(srcLabel)}</td><td class="actions">${canPlay ? `<button type="button" class="ok" data-play-idx="${idx}">Үзэх</button>` : ""}<button type="button" class="danger" data-del-id="${escAttr(m.id ?? "")}" data-del-movie="${idx}">Устгах</button></td></tr>`;
-          }).join("")
-        : `<tr><td colspan="9" style="color:var(--muted);">Кино байхгүй.</td></tr>`;
-    }
-
-    function syncSessionForUser(user) {
-      const session = readJSON(SESSION_KEY, null);
-      if (session && digitsOnly(session.contact) === digitsOnly(user.contact)) {
-        session.expiresAt = user.expiresAt || 0;
-        session.permanent = Boolean(user.permanent);
-        session.name = user.name;
-        saveJSON(SESSION_KEY, session);
-      }
-    }
-
     const mGenreSelect = document.getElementById("mGenre");
     const mCustomGenre = document.getElementById("mCustomGenre");
     const mViews = document.getElementById("mViews");
@@ -734,10 +868,10 @@
         u.expiresAt = base + 30 * DAY_MS;
         saveJSON(USERS_KEY, users);
         syncSessionForUser(u);
-        recordFinanceAuto("income", `${u.contact || u.name} +30 хоног`, EXTEND_PRICE_MNT);
+        recordFinanceAuto("income", `${u.contact || u.name} +30 хоног`, EXTEND_PRICE_MNT, { source: "verify.mn" });
         renderUsers();
         renderFinanceAndChart();
-        showToast("+30 хоног сунгалаа.");
+        showToast("+30 хоног сунгалаа (1% шимтгэл бүртгэгдлээ).");
       } else if (revBtn) {
         const idx = Number(revBtn.dataset.revoke);
         const u = users[idx];
@@ -795,14 +929,10 @@
         const payload = {
           title,
           duration: document.getElementById("mDuration").value.trim(),
-          genre,
-          genres,
+          genre, genres,
           director: document.getElementById("mDirector").value.trim(),
-          price,
-          views,
-          view_count: views,
-          custom_poster_url: posterUrl,
-          poster_url: posterUrl,
+          price, views, view_count: views,
+          custom_poster_url: posterUrl, poster_url: posterUrl,
           video_url: videoUrl,
           bunny_video_id: bunnyVideoId || undefined,
           file_name: videoFile?.name || "",
@@ -810,7 +940,7 @@
 
         await apiInsertMovie(payload);
         if (MOVIE_UPLOAD_COST_MNT > 0) {
-          recordFinanceAuto("expense", `Кино: ${payload.title}`, MOVIE_UPLOAD_COST_MNT);
+          recordFinanceAuto("expense", `Кино: ${payload.title}`, MOVIE_UPLOAD_COST_MNT, { applyVerifyFee: false });
         }
         e.target.reset();
         mCustomGenre.hidden = true;
@@ -844,9 +974,8 @@
         if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
         const url = movie.video_url || movie.videoUrl || "";
         const mediaId = movie.media_id || movie.mediaId || "";
-        if (url) {
-          player.src = url;
-        } else if (mediaId) {
+        if (url) player.src = url;
+        else if (mediaId) {
           const blob = await getVideoBlob(mediaId);
           if (!blob) { showToast("Видео файл олдсонгүй."); return; }
           activeObjectUrl = URL.createObjectURL(blob);
