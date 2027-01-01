@@ -21,6 +21,7 @@
     .genre-menu { position: absolute; top: calc(100% + 8px); left: 0; min-width: 170px; background: #121620; border: 1px solid var(--border); border-radius: 16px; padding: 6px; display: grid; gap: 2px; box-shadow: 0 16px 36px rgba(0,0,0,0.55); z-index: 50; }
     .genre-menu a { color: var(--text); text-decoration: none; font-size: 0.86rem; padding: 8px 12px; border-radius: 10px; }
     .genre-menu a:hover { background: rgba(255,255,255,0.09); }
+    .genre-menu a.adult-link { color: #fda4af; font-weight: 700; }
     .right-actions { position: relative; display: flex; align-items: center; gap: 8px; }
     .right-actions a { text-decoration: none; }
     button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; font-size: 0.86rem; font-weight: 700; cursor: pointer; }
@@ -57,7 +58,9 @@
     @media (max-width: 760px) { .grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nav-pills { display: none; } }
     .movie-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
     .poster { aspect-ratio: 2 / 3; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 0 -90px 55px rgba(9,11,16,0.92); }
+    .poster-top { display: flex; justify-content: space-between; gap: 4px; }
     .tag { font-size: 0.66rem; padding: 2px 7px; border-radius: 999px; background: rgba(9,11,16,0.78); border: 1px solid var(--border); color: #86efac; align-self: flex-start; }
+    .tag.adult { border-color: rgba(244,63,94,0.55); color: #fda4af; background: rgba(127,29,29,0.65); font-weight: 800; }
     .poster-title { font-size: 0.92rem; font-weight: 800; line-height: 1.25; }
     .movie-body { padding: 10px; display: grid; gap: 8px; }
     .movie-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
@@ -84,6 +87,7 @@
           <a href="genre.html?genre=Action">Action</a>
           <a href="genre.html?genre=Comedy">Comedy</a>
           <a href="genre.html?genre=Thriller">Thriller</a>
+          <a href="genre.html?genre=18%2B" class="adult-link">+18</a>
         </div>
       </div>
       <a class="nav-item" href="catalog.html">
@@ -151,11 +155,13 @@
     const USERS_KEY = "kinosan_users_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
     const PURCHASED_KEY = "kinosan_purchased_v1";
+    const ADULT_GENRE_LABEL = "+18";
     const GRADIENTS = {
       Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
       Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
       Comedy: "linear-gradient(155deg, #7c4a12, #2b2136 55%, #0c0f17)",
-      Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)"
+      Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)",
+      "+18": "linear-gradient(155deg, #6b1124, #280d18 55%, #090b10)"
     };
     let toastTimer = null;
 
@@ -165,6 +171,12 @@
     function formatContact(c) { if (!c) return ""; const d = c.replace(/^\+976/, "").replace(/\D/g, ""); return c.startsWith("+976") && d.length === 8 ? `+976 ${d.slice(0,4)} ${d.slice(4)}` : c; }
     const normalizeContact = c => String(c || "").replace(/\D/g, "");
     const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
+    function isAdultMovie(m) {
+      if (!m) return false;
+      if (Boolean(m.is_adult || m.isAdult || m.adult)) return true;
+      const list = Array.isArray(m.genres) ? m.genres : [m.genre];
+      return list.flatMap(g => String(g || "").split(",")).map(g => g.trim().toLowerCase()).some(g => ["+18", "18+", "adult", "erotic", "насанд хүрэгчдийн"].includes(g));
+    }
 
     const rawSession = readJSON(SESSION_KEY, {});
     const users = readJSON(USERS_KEY, []);
@@ -260,15 +272,20 @@
       document.getElementById("subText").textContent = `Нийт ${mergedItems.length} контент худалдаж авсан байна.`;
       container.innerHTML = `<div class="grid-6">${mergedItems.map(m => {
         const videoId = getVideoId(m);
+        const adult = isAdultMovie(m);
+        const bg = adult ? GRADIENTS[ADULT_GENRE_LABEL] : (GRADIENTS[m.genre] || GRADIENTS.Drama);
         return `
         <article class="movie-card">
-          <div class="poster" style="background:${GRADIENTS[m.genre] || GRADIENTS.Drama}">
-            <span class="tag">${escapeHtml(m.genre || "Кино")}</span>
+          <div class="poster" style="background:${bg}">
+            <div class="poster-top">
+              <span class="tag">${escapeHtml(m.genre || "Кино")}</span>
+              ${adult ? `<span class="tag adult">${ADULT_GENRE_LABEL}</span>` : ""}
+            </div>
             <div class="poster-title">${escapeHtml(m.title)}</div>
           </div>
           <div class="movie-body">
             <div class="movie-meta"><span>${escapeHtml(m.year || "")}</span><span>${escapeHtml(m.duration || "")}</span></div>
-            <button class="primary" data-watch-id="${escapeHtml(videoId)}" data-watch-title="${escapeHtml(m.title)}">Үзэх</button>
+            <button class="primary" data-watch-id="${escapeHtml(videoId)}" data-watch-title="${escapeHtml(m.title)}" data-adult="${adult ? "1" : "0"}">Үзэх</button>
           </div>
         </article>
       `;
@@ -286,8 +303,10 @@
       if (!btn) return;
       const id = btn.dataset.watchId || "";
       const title = btn.dataset.watchTitle || "";
+      const isAdult = btn.dataset.adult === "1";
       if (id) {
         const params = new URLSearchParams({ id, title });
+        if (isAdult) params.set("adult", "1");
         window.location.href = `watch.html?${params.toString()}`;
       } else {
         showToast(`"${title}" тоглуулж байна.`);
