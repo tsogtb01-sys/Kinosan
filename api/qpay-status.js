@@ -1,3 +1,5 @@
+const PAID_STATUSES = new Set(["PAID", "COMPLETED", "SETTLED"]);
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -18,6 +20,7 @@ export default async function handler(req, res) {
       `https://api.verify.mn/qpay/invoices/${encodeURIComponent(invoiceId)}`,
       {
         headers: { Authorization: `Bearer ${apiKey}` },
+        cache: "no-store",
       }
     );
 
@@ -29,10 +32,11 @@ export default async function handler(req, res) {
     }
 
     const status = String(data.status || "").toUpperCase();
+    res.setHeader("Cache-Control", "no-store");
     return res.status(200).json({
       invoiceId,
       status,
-      paid: status === "PAID",
+      paid: PAID_STATUSES.has(status),
       amount: Number(data.amount || 0),
     });
   } catch (err) {
