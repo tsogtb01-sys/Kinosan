@@ -93,6 +93,7 @@
     let toastTimer = null;
 
     function readJSON(key, fallback) { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; } }
+    function digitsOnly(s) { return String(s || "").replace(/\D/g, ""); }
     function showToast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600); }
     function currentMonthKey() {
       const d = new Date();
@@ -149,7 +150,7 @@
       }
       localStorage.setItem(SESSION_KEY, JSON.stringify(s));
       const users = readJSON(USERS_KEY, []);
-      const idx = users.findIndex(u => u.contact === s.contact);
+      const idx = users.findIndex(u => digitsOnly(u.contact) === digitsOnly(s.contact));
       if (idx !== -1) {
         users[idx].expiresAt = s.expiresAt || 0;
         users[idx].permanent = Boolean(s.permanent);
