@@ -6,7 +6,30 @@ const PLAN_PRICES = {
 };
 
 const DEFAULT_MOVIE_PRICE = 4500;
+const MIN_MOVIE_PRICE = 500;
 const MAX_MOVIE_PRICE = 500000;
+
+function sanitizeText(value, maxLen = 60) {
+  return String(value ?? "")
+    .replace(/[\r\n\t]+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function normalizeMoviePrice(customAmount) {
+  if (customAmount === undefined || customAmount === null || customAmount === "") {
+    return DEFAULT_MOVIE_PRICE;
+  }
+  const parsed = Number(customAmount);
+  if (!Number.isFinite(parsed)) {
+    return null;
+  }
+  const rounded = Math.floor(parsed);
+  if (rounded < MIN_MOVIE_PRICE || rounded > MAX_MOVIE_PRICE) {
+    return null;
+  }
+  return rounded;
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -19,14 +42,25 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { type, planId, movieId, movieTitle, contact, customAmount } = req.body || {};
-    const cleanContact = String(contact || "").trim();
+    const {
+      type,
+      planId,
+      movieId,
+      movieTitle,
+      seriesId,
+      episodeNumber,
+      contact,
+      customAmount,
+    } = req.body || {};
+
+    const cleanContact = sanitizeText(contact, 32);
     if (!cleanContact) {
       return res.status(400).json({ error: "Хэрэглэгчийн дугаар шаардлагатай." });
     }
 
     let amount = 0;
     let description = "MNKINO";
+    let normalizedType = type;
 
     if (type === "plan") {
       const plan = PLAN_PRICES[planId];
@@ -35,20 +69,35 @@ export default async function handler(req, res) {
       }
       amount = plan.amount;
       description = `${plan.label} (${cleanContact})`;
-    } else if (type === "movie") {
-      const parsed = Number(customAmount);
-      amount =
-        Number.isFinite(parsed) && parsed > 0
-          ? Math.min(Math.floor(parsed), MAX_MOVIE_PRICE)
-          : DEFAULT_MOVIE_PRICE;
-      const titlePart = String(movieTitle || "").trim().slice(0, 50);
-      const idPart = movieId ? `#${String(movieId).slice(0, 16)} ` : "";
-      description = `MNKINO кино ${idPart}${titlePart}`.trim();
+    } else if (type === "movie" || type === "series") {
+      const contentId = sanitizeText(type === "series" ? (seriesId || movieId) : movieId, 64);
+      if (!contentId) {
+        return res.status(400).json({
+          error: type === "series" ? "Цувралын ID шаардлагатай." : "Киноны ID шаардлагатай.",
+        });
+      }
+
+      const validatedPrice = normalizeMoviePrice(customAmount);
+      if (validatedPrice === null) {
+        return res.status(400).json({
+          error: `Төлбөрийн дүн ${MIN_MOVIE_PRICE.toLocaleString()}₮ - ${MAX_MOVIE_PRICE.toLocaleString()}₮ хооронд байх ёстой.`,
+        });
+      }
+
+      amount = validatedPrice;
+      const titlePart = sanitizeText(movieTitle, 50) || (type === "series" ? "Олон ангит" : "Кино");
+      const epNum = Number(episodeNumber);
+      const epPart =
+        type === "series" && Number.isInteger(epNum) && epNum > 0
+          ? ` ${epNum}-р анги`
+          : "";
+      const prefix = type === "series" ? "MNKINO цуврал" : "MNKINO кино";
+      description = `${prefix} #${contentId.slice(0, 16)} ${titlePart}${epPart}`.trim();
     } else {
       return res.status(400).json({ error: "Төлбөрийн төрөл буруу байна." });
     }
 
-    const orderId = `${type}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const orderId = `${normalizedType}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     const verifyRes = await fetch("https://api.verify.mn/qpay/invoices", {
       method: "POST",
@@ -70,10 +119,18 @@ export default async function handler(req, res) {
       });
     }
 
+    const invoiceId = sanitizeText(data.invoiceId || data.invoice_id || data.id, 128);
+    if (!invoiceId) {
+      return res.status(502).json({
+        error: "QPay нэхэмжлэхийн дугаар (invoiceId) буцаагдсангүй.",
+      });
+    }
+
     return res.status(200).json({
       orderId,
+      type: normalizedType,
       amount,
-      invoiceId: data.invoiceId || data.invoice_id || data.id,
+      invoiceId,
       qrImage: data.qrImage || data.qr_image || "",
       qrText: data.qrText || data.qr_text || "",
       urls: Array.isArray(data.urls) ? data.urls : [],
