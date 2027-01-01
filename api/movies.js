@@ -91,7 +91,7 @@ export default async function handler(req, res) {
     return map;
   };
 
-  const upsertMeta = async (videoId, { genres, poster_url, description, director, is_adult }) => {
+  const upsertMeta = async (videoId, { genres, poster_url, clear_poster, description, director, is_adult }) => {
     if (!supabaseUrl || !serviceKey || !videoId) {
       return { row: null, error: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY" };
     }
@@ -100,7 +100,11 @@ export default async function handler(req, res) {
       updated_at: new Date().toISOString(),
     };
     if (Array.isArray(genres)) payload.genres = genres;
-    if (poster_url) payload.poster_url = poster_url;
+    if (poster_url) {
+      payload.poster_url = poster_url;
+    } else if (clear_poster) {
+      payload.poster_url = null;
+    }
     if (typeof description === "string" && description.trim() !== "") {
       payload.description = description.trim();
     }
@@ -138,7 +142,9 @@ export default async function handler(req, res) {
       Array.isArray(meta.genres) && meta.genres.length ? meta.genres : extraGenres
     );
     const primaryGenre = genres.length ? genres[0] : "Бусад";
-    const customPoster = sanitizeUrl(meta.poster_url || extraPosterUrl || "");
+    const metaPoster = sanitizeUrl(meta.poster_url || "");
+    const extraPoster = sanitizeUrl(extraPosterUrl || "");
+    const customPoster = metaPoster || extraPoster;
     const encodedId = encodeURIComponent(v.guid);
     const isAdult = Boolean(meta.is_adult ?? extraIsAdult) || genres.includes("+18");
 
@@ -156,11 +162,13 @@ export default async function handler(req, res) {
       video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${v.guid}`,
       custom_poster_url: customPoster,
       poster_url: customPoster || `/api/thumbnail?id=${encodedId}`,
+      updated_at: meta.updated_at || null,
       status: v.status,
     };
   };
 
   if (req.method === "GET") {
+    res.setHeader("Cache-Control", "no-store");
     const [r, metaMap] = await Promise.all([
       fetch(`${bunnyBase}?page=1&itemsPerPage=100`, {
         headers: { AccessKey: apiKey },
@@ -187,6 +195,7 @@ export default async function handler(req, res) {
     const isAdult = Boolean(body.is_adult || body.isAdult || body.adult) || rawGenres.includes("+18");
     const genres = isAdult && !rawGenres.includes("+18") ? [...rawGenres, "+18"] : rawGenres;
     const requestedPosterUrl = sanitizeUrl(body.poster_url || body.posterUrl || "");
+    const clearPoster = Boolean(body.clear_poster || body.clearPoster);
     const description = String(body.description || body.storyline || "").trim();
     const director = String(body.director || "").trim();
 
@@ -211,13 +220,21 @@ export default async function handler(req, res) {
       const saved = await upsertMeta(existingVideoId, {
         genres,
         poster_url: requestedPosterUrl,
+        clear_poster: clearPoster,
         description,
         director,
         is_adult: isAdult,
       });
       const metaMap = new Map();
       if (saved.row) metaMap.set(existingVideoId, saved.row);
-      const mapped = mapVideo(videoData, metaMap, requestedPosterUrl, genres, director, isAdult);
+      const mapped = mapVideo(
+        videoData,
+        metaMap,
+        saved.error ? requestedPosterUrl : "",
+        genres,
+        director,
+        isAdult
+      );
       if (saved.error) mapped.meta_error = saved.error;
       return res.status(200).json(mapped);
     }
@@ -235,13 +252,21 @@ export default async function handler(req, res) {
     const saved = await upsertMeta(created.guid, {
       genres,
       poster_url: requestedPosterUrl,
+      clear_poster: clearPoster,
       description,
       director,
       is_adult: isAdult,
     });
     const metaMap = new Map();
     if (saved.row) metaMap.set(created.guid, saved.row);
-    const mapped = mapVideo(created, metaMap, requestedPosterUrl, genres, director, isAdult);
+    const mapped = mapVideo(
+      created,
+      metaMap,
+      saved.error ? requestedPosterUrl : "",
+      genres,
+      director,
+      isAdult
+    );
     if (saved.error) mapped.meta_error = saved.error;
     return res.status(201).json(mapped);
   }
