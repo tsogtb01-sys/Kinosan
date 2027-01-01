@@ -555,7 +555,14 @@
     const getVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readonly"); const req = tx.objectStore(STORE_NAME).get(id); req.onsuccess = () => r(req.result || null); req.onerror = () => j(req.error); }); };
 
     function renderFinanceAndChart() {
-      const items = readJSON(FINANCE_KEY, []);
+      const rawItems = readJSON(FINANCE_KEY, []);
+      const items = rawItems.map(i => {
+        const isMoviePurchase = i.type === "movie_purchase";
+        const type = isMoviePurchase ? "income" : i.type;
+        const month = i.month || (i.createdAt ? String(i.createdAt).slice(0, 7) : currentMonthKey(0));
+        const note = i.note || (isMoviePurchase ? `${i.userContact || ""} кино: ${i.movieTitle || ""}`.trim() : "");
+        return { ...i, type, month, note };
+      });
       const totalIncome = items.filter(i => i.type === "income").reduce((s, i) => s + Number(i.amount || 0), 0);
       const totalExpense = items.filter(i => i.type === "expense").reduce((s, i) => s + Number(i.amount || 0), 0);
       const net = totalIncome - totalExpense;
