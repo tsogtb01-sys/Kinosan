@@ -3,6 +3,7 @@
   const MOVIES_KEY = "kinosan_shared_movies_v1";
   const ADULT_GENRE = "+18";
   const CHINESE_GENRE = "Хятад кино";
+  const SERIES_GENRE = "Олон ангит";
   const page = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 
   const GENRE_MAP = {
@@ -21,6 +22,9 @@
     "хятад": CHINESE_GENRE,
     china: CHINESE_GENRE,
     chinese: CHINESE_GENRE,
+    "олон ангит": SERIES_GENRE,
+    series: SERIES_GENRE,
+    "цуврал": SERIES_GENRE,
     "+18": ADULT_GENRE,
     "18+": ADULT_GENRE,
     adult: ADULT_GENRE,
@@ -45,8 +49,9 @@
           name: s.name || null,
           expiresAt: Number(s.expiresAt || 0),
           permanent: Boolean(s.permanent),
+          purchasedIds: Array.isArray(s.purchasedIds) ? s.purchasedIds : [],
         }
-      : { contact: null, name: null, expiresAt: 0, permanent: false };
+      : { contact: null, name: null, expiresAt: 0, permanent: false, purchasedIds: [] };
   }
 
   function fmtPhone(contact) {
@@ -73,7 +78,7 @@
   function getDynamicGenres() {
     const movies = safeReadJSON(MOVIES_KEY, []);
     const seen = new Map();
-    for (const g of ["Drama", "Action", "Comedy", "Thriller", CHINESE_GENRE]) {
+    for (const g of ["Drama", "Action", "Comedy", "Thriller", CHINESE_GENRE, SERIES_GENRE]) {
       seen.set(g.toLowerCase(), g);
     }
     if (Array.isArray(movies)) {
@@ -84,6 +89,9 @@
           if (!g) continue;
           const key = g.toLowerCase();
           if (!seen.has(key)) seen.set(key, g);
+        }
+        if (Boolean(m?.is_series || m?.isSeries || m?.series)) {
+          seen.set(SERIES_GENRE.toLowerCase(), SERIES_GENRE);
         }
         if (Boolean(m?.is_adult || m?.isAdult || m?.adult)) {
           seen.set(ADULT_GENRE.toLowerCase(), ADULT_GENRE);
