@@ -2,6 +2,8 @@ export const config = {
   api: { bodyParser: { sizeLimit: "10mb" } },
 };
 
+const MAX_POSTER_BYTES = 6 * 1024 * 1024;
+
 const ALLOWED_ORIGINS = new Set([
   "https://kinosan.vercel.app",
   "https://www.kinosan.vercel.app",
@@ -85,6 +87,9 @@ export default async function handler(req, res) {
     const buffer = Buffer.from(base64Payload, "base64");
     if (!buffer.length) {
       return res.status(400).json({ error: "Зургийн өгөгдөл хоосон эсвэл буруу байна." });
+    }
+    if (buffer.length > MAX_POSTER_BYTES) {
+      return res.status(413).json({ error: "Постер зургийн хэмжээ 6MB-аас хэтэрсэн байна." });
     }
 
     const timestamp = Date.now();
