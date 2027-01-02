@@ -274,6 +274,7 @@
     const DEFAULT_MOVIE_PRICE = 4500;
     const BUNNY_LIBRARY_ID = "857768";
     const MOVIES_API = "/api/movies";
+    const ENTITLEMENTS_API = "/api/entitlements";
     const SESSION_KEY = "kinosan_member_v1";
     const USERS_KEY = "kinosan_users_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
@@ -288,6 +289,8 @@
     let pollTimer = null;
     let activePayment = null;
     let pendingAdultAction = null;
+    let entitlementChecked = false;
+    let serverHasAccess = false;
 
     function loadSession() {
       const raw = readJSON(SESSION_KEY, {});
@@ -320,9 +323,7 @@
       const n = Number(m?.price ?? m?.rentalPrice ?? m?.amount);
       return Number.isFinite(n) && n > 0 ? n : DEFAULT_MOVIE_PRICE;
     };
-    const hasPass = () => Boolean(session.contact) && (Boolean(session.permanent) || Date.now() < Number(session.expiresAt || 0));
-    const isPurchased = m => Boolean(session.contact && getVideoId(m) && new Set(session.purchasedIds).has(getVideoId(m)));
-    const canWatch = m => hasPass() || isPurchased(m);
+    const canWatch = () => Boolean(session.contact) && (entitlementChecked ? serverHasAccess : false);
 
     function isAdultMovie(m) {
       if (!m) return false;
@@ -366,6 +367,44 @@
     function findMovie(list) {
       return list.find(m => (queryId && getVideoId(m) === queryId) || (queryTitle && m.title === queryTitle))
         || { id: queryId, bunny_video_id: queryId, title: queryTitle || "Кино" };
+    }
+
+    async function verifyServerEntitlement(movie) {
+      session = loadSession();
+      const vid = getVideoId(movie);
+      if (!session.contact) {
+        entitlementChecked = true;
+        serverHasAccess = false;
+        return false;
+      }
+
+      try {
+        const qs = new URLSearchParams({ contact: session.contact });
+        if (vid) qs.set("movieId", vid);
+        const res = await fetch(`${ENTITLEMENTS_API}?${qs.toString()}`, { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          entitlementChecked = true;
+          serverHasAccess = false;
+          return false;
+        }
+        entitlementChecked = true;
+        serverHasAccess = Boolean(data.hasAccess);
+
+        if (serverHasAccess && data.entitlement?.kind === "plan") {
+          session.permanent = Boolean(data.entitlement.is_permanent);
+          session.expiresAt = data.entitlement.expires_at ? new Date(data.entitlement.expires_at).getTime() : 0;
+          saveJSON(SESSION_KEY, session);
+        } else if (serverHasAccess && data.entitlement?.kind === "movie" && vid) {
+          session.purchasedIds = [...new Set([...session.purchasedIds, vid])];
+          saveJSON(SESSION_KEY, session);
+        }
+        return serverHasAccess;
+      } catch {
+        entitlementChecked = true;
+        serverHasAccess = false;
+        return false;
+      }
     }
 
     function syncAndRecord(movie, price, invoiceId) {
@@ -426,6 +465,7 @@
           statusEl.textContent = "Төлбөр амжилттай баталгаажлаа!";
           statusEl.classList.add("paid");
           syncAndRecord(activePayment.movie, activePayment.price, activePayment.invoiceId);
+          await verifyServerEntitlement(activePayment.movie);
           renderMovie(activePayment.movie);
           showToast("Киноны эрх идэвхжлээ!");
           setTimeout(closeQpayModal, 1400);
@@ -505,7 +545,7 @@
         backdropEl.style.backgroundImage = `url("${poster.replace(/"/g, "%22")}")`;
       }
 
-      const unlocked = canWatch(movie);
+      const unlocked = canWatch();
       const lockBox = document.getElementById("lockBox");
       const buyBtn = document.getElementById("buyMovieBtn");
       const watchBtn = document.getElementById("watchNowBtn");
@@ -524,9 +564,9 @@
 
       if (!unlocked) {
         lockBox.hidden = false;
-        document.getElementById("lockTitle").textContent = adult
-          ? "Энэ +18 киног үзэхийн тулд эрх авна уу"
-          : "Энэ киног үзэхийн тулд эрх авна уу";
+        document.getElementById("lockTitle").textContent = !session.contact
+          ? "Энэ киног үзэхийн тулд нэвтэрч эрх авна уу"
+          : (adult ? "Энэ +18 киног үзэхийн тулд эрх авна уу" : "Энэ киног үзэхийн тулд эрх авна уу");
         document.getElementById("lockDesc").textContent = `Кино бүрийг QPay-аар төлж нээнэ (${price.toLocaleString()}₮).`;
         return;
       }
@@ -625,8 +665,12 @@
     document.getElementById("qpayCloseBtn").addEventListener("click", closeQpayModal);
     document.getElementById("qpayCheckBtn").addEventListener("click", () => checkPaymentStatus(true));
 
-    document.getElementById("watchNowBtn").addEventListener("click", () => {
-      if (canWatch(currentMovie)) {
+    document.getElementById("watchNowBtn").addEventListener("click", async () => {
+      if (!entitlementChecked) {
+        await verifyServerEntitlement(currentMovie);
+        renderMovie(currentMovie);
+      }
+      if (canWatch()) {
         if (isAdultMovie(currentMovie) && !isAdultVerified()) {
           requireAdultVerification(() => {
             renderMovie(currentMovie);
@@ -645,13 +689,16 @@
     (async () => {
       try {
         const res = await fetch(MOVIES_API, { cache: "no-store" });
-        if (!res.ok) return;
-        const list = await res.json();
-        if (!Array.isArray(list)) return;
-        saveJSON(MOVIES_KEY, list);
-        currentMovie = findMovie(list);
-        renderMovie(currentMovie);
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list)) {
+            saveJSON(MOVIES_KEY, list);
+            currentMovie = findMovie(list);
+          }
+        }
       } catch {}
+      await verifyServerEntitlement(currentMovie);
+      renderMovie(currentMovie);
     })();
   </script>
 </body>
