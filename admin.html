@@ -327,6 +327,7 @@
     const CHINESE_GENRE_LABEL = "Хятад кино";
 
     const ADMINS_API = "/api/admins";
+    const ADMIN_USERS_API = "/api/admin-users";
     const ADMIN_AUTH_KEY = "kinosan_admin_auth_v1";
     const USERS_KEY = "kinosan_users_v1";
     const SESSION_KEY = "kinosan_member_v1";
@@ -394,6 +395,7 @@
     let posterPreviewUrl = "";
     let cachedMovies = [];
     let cachedAdmins = [];
+    let cachedUsers = [];
 
     const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
     const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -542,6 +544,7 @@
     const clearAdminAuth = () => {
       localStorage.removeItem(ADMIN_AUTH_KEY);
       cachedAdmins = [];
+      cachedUsers = [];
     };
 
     async function adminApiRequest(query = "", options = {}) {
@@ -563,6 +566,41 @@
         throw new Error(data.error || `HTTP ${res.status}`);
       }
       return data;
+    }
+
+    async function adminUsersApiRequest(query = "", options = {}) {
+      const auth = getAdminAuth();
+      const headers = {
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      };
+      if (auth?.token) {
+        headers.Authorization = `Bearer ${auth.token}`;
+      }
+      const res = await fetch(`${ADMIN_USERS_API}${query}`, { ...options, headers, cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          clearAdminAuth();
+          applyAdminGate();
+        }
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    async function loadUsersFromServer() {
+      const data = await adminUsersApiRequest("", { method: "GET" });
+      const list = Array.isArray(data?.users) ? data.users : (Array.isArray(data) ? data : []);
+      return list.map(u => ({
+        contact: normalizePhone(u.contact || u.phone || ""),
+        name: u.name || "",
+        pin: u.pin || "••••",
+        expiresAt: Number(u.expiresAt ?? u.expires_at ?? 0),
+        permanent: Boolean(u.permanent),
+        purchasedIds: Array.isArray(u.purchasedIds) ? u.purchasedIds : (Array.isArray(u.purchased_ids) ? u.purchased_ids : []),
+        updatedAt: u.updatedAt || u.updated_at || "",
+      }));
     }
 
     const isAdminAuthed = () => {
@@ -769,20 +807,33 @@
     document.getElementById("financeYearFilter").addEventListener("change", renderFinanceAndChart);
     document.getElementById("financeMonthFilter").addEventListener("change", renderFinanceAndChart);
 
-    function renderUsers() {
-      const users = readJSON(USERS_KEY, []);
+    async function renderUsers() {
+      const tbody = document.getElementById("usersBody");
+      let users = readJSON(USERS_KEY, []);
+      try {
+        users = await loadUsersFromServer();
+        saveJSON(USERS_KEY, users);
+      } catch (err) {
+        console.warn("admin-users fallback to localStorage:", err);
+      }
+      cachedUsers = users;
+
       const now = Date.now();
       const isActive = u => Boolean(u?.permanent) || (Number(u?.expiresAt) || 0) > now;
       document.getElementById("statUsers").textContent = users.length;
       document.getElementById("statActive").textContent = users.filter(isActive).length;
+
       const qRaw = document.getElementById("userSearchInput").value.trim().toLowerCase();
       const qDigits = digitsOnly(qRaw);
-      const filtered = users.map((user, idx) => ({ user, idx })).filter(({ user }) => !qRaw || String(user.name || "").toLowerCase().includes(qRaw) || (qDigits ? digitsOnly(user.contact).includes(qDigits) : String(user.contact || "").toLowerCase().includes(qRaw)));
-      document.getElementById("usersBody").innerHTML = filtered.length
+      const filtered = users
+        .map((user, idx) => ({ user, idx }))
+        .filter(({ user }) => !qRaw || String(user.name || "").toLowerCase().includes(qRaw) || (qDigits ? digitsOnly(user.contact).includes(qDigits) : String(user.contact || "").toLowerCase().includes(qRaw)));
+
+      tbody.innerHTML = filtered.length
         ? filtered.map(({ user: u, idx }) => {
             const active = isActive(u);
             const statusText = u.permanent ? "Үүрдийн эрх" : (active ? `${new Date(u.expiresAt).toLocaleDateString("mn-MN")} хүртэл` : "Идэвхгүй");
-            return `<tr><td><strong>${escAttr(u.name || "—")}</strong></td><td>${escAttr(u.contact || "—")}</td><td>${escAttr(u.pin || "—")}</td><td><span class="badge ${active ? "active" : ""}">${statusText}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" class="revoke" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
+            return `<tr><td><strong>${escAttr(u.name || "—")}</strong></td><td>${escAttr(u.contact || "—")}</td><td>${escAttr(u.pin || "••••")}</td><td><span class="badge ${active ? "active" : ""}">${statusText}</span></td><td class="actions"><button type="button" class="ok" data-extend="${idx}">+30 хоног</button><button type="button" class="revoke" data-revoke="${idx}">Цуцлах</button><button type="button" class="danger" data-del-user="${idx}">Устгах</button></td></tr>`;
           }).join("")
         : `<tr><td colspan="5" style="color:var(--muted);">Хэрэглэгч байхгүй.</td></tr>`;
     }
@@ -989,7 +1040,7 @@
       clearPosterBtn.hidden = true;
     });
 
-    document.getElementById("userSearchInput").addEventListener("input", renderUsers);
+    document.getElementById("userSearchInput").addEventListener("input", () => { renderUsers(); });
     document.getElementById("clearSearchBtn").addEventListener("click", () => {
       document.getElementById("userSearchInput").value = "";
       renderUsers();
@@ -1001,41 +1052,78 @@
       if (isSuperAdmin()) renderAdmins();
     });
 
-    document.getElementById("usersBody").addEventListener("click", e => {
-      const users = readJSON(USERS_KEY, []);
+    document.getElementById("usersBody").addEventListener("click", async e => {
+      const users = cachedUsers.length ? cachedUsers : readJSON(USERS_KEY, []);
       const extBtn = e.target.closest("[data-extend]");
       const revBtn = e.target.closest("[data-revoke]");
       const delBtn = e.target.closest("[data-del-user]");
+
       if (extBtn) {
         const idx = Number(extBtn.dataset.extend);
         const u = users[idx];
         if (!u) return;
         const base = Math.max(Date.now(), Number(u.expiresAt || 0));
-        u.expiresAt = base + 30 * DAY_MS;
-        saveJSON(USERS_KEY, users);
-        syncSessionForUser(u);
-        recordFinanceAuto("income", `${u.contact || u.name} +30 хоног`, EXTEND_PRICE_MNT, { source: "verify.mn" });
-        renderUsers();
-        renderFinanceAndChart();
-        showToast("+30 хоног сунгалаа (1% шимтгэл бүртгэгдлээ).");
+        const nextExpiresAt = base + 30 * DAY_MS;
+        extBtn.disabled = true;
+        try {
+          await adminUsersApiRequest("", {
+            method: "PATCH",
+            body: JSON.stringify({ contact: u.contact, action: "extend", days: 30, expiresAt: nextExpiresAt }),
+          });
+          recordFinanceAuto("income", `${u.contact || u.name} +30 хоног`, EXTEND_PRICE_MNT, { source: "verify.mn" });
+          await renderUsers();
+          renderFinanceAndChart();
+          showToast("+30 хоног сунгалаа (1% шимтгэл бүртгэгдлээ).");
+        } catch (err) {
+          u.expiresAt = nextExpiresAt;
+          saveJSON(USERS_KEY, users);
+          syncSessionForUser(u);
+          recordFinanceAuto("income", `${u.contact || u.name} +30 хоног`, EXTEND_PRICE_MNT, { source: "verify.mn" });
+          await renderUsers();
+          renderFinanceAndChart();
+          showToast(err.message || "+30 хоног локал дээр шинэчлэгдлээ.");
+        } finally {
+          extBtn.disabled = false;
+        }
       } else if (revBtn) {
         const idx = Number(revBtn.dataset.revoke);
         const u = users[idx];
         if (!u) return;
-        u.expiresAt = 0;
-        u.permanent = false;
-        saveJSON(USERS_KEY, users);
-        syncSessionForUser(u);
-        renderUsers();
-        showToast("Багц цуцаллаа.");
+        revBtn.disabled = true;
+        try {
+          await adminUsersApiRequest("", {
+            method: "PATCH",
+            body: JSON.stringify({ contact: u.contact, action: "revoke", expiresAt: 0, permanent: false }),
+          });
+          await renderUsers();
+          showToast("Багц цуцаллаа.");
+        } catch (err) {
+          u.expiresAt = 0;
+          u.permanent = false;
+          saveJSON(USERS_KEY, users);
+          syncSessionForUser(u);
+          await renderUsers();
+          showToast(err.message || "Багц локал дээр цуцлагдлаа.");
+        } finally {
+          revBtn.disabled = false;
+        }
       } else if (delBtn) {
         const idx = Number(delBtn.dataset.delUser);
         const u = users[idx];
         if (!u || !confirm(`${u.contact || u.name} хэрэглэгчийг устгах уу?`)) return;
-        users.splice(idx, 1);
-        saveJSON(USERS_KEY, users);
-        renderUsers();
-        showToast("Хэрэглэгч устгагдлаа.");
+        delBtn.disabled = true;
+        try {
+          await adminUsersApiRequest(`?contact=${encodeURIComponent(u.contact)}`, { method: "DELETE" });
+          await renderUsers();
+          showToast("Хэрэглэгч устгагдлаа.");
+        } catch (err) {
+          users.splice(idx, 1);
+          saveJSON(USERS_KEY, users);
+          await renderUsers();
+          showToast(err.message || "Хэрэглэгч локал дээр устгагдлаа.");
+        } finally {
+          delBtn.disabled = false;
+        }
       }
     });
 
