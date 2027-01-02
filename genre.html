@@ -213,6 +213,7 @@
     }
     .tag.open { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
     .tag.buy { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+    .tag.series { border-color: rgba(56, 189, 248, 0.55); color: #7dd3fc; background: rgba(12, 74, 110, 0.68); font-weight: 700; }
     .tag.adult { border-color: rgba(244, 63, 94, 0.55); color: #fda4af; background: rgba(127, 29, 29, 0.65); font-weight: 800; }
     .poster-title { font-size: 0.92rem; font-weight: 800; line-height: 1.25; }
     .movie-body { padding: 10px; display: grid; gap: 8px; }
@@ -276,6 +277,7 @@
           <a href="genre.html?genre=Comedy">Comedy</a>
           <a href="genre.html?genre=Thriller">Thriller</a>
           <a href="genre.html?genre=%D0%A5%D1%8F%D1%82%D0%B0%D0%B4%20%D0%BA%D0%B8%D0%BD%D0%BE">Хятад кино</a>
+          <a href="genre.html?genre=%D0%9E%D0%BB%D0%BE%D0%BD%20%D0%B0%D0%BD%D0%B3%D0%B8%D1%82">Олон ангит</a>
           <a href="genre.html?genre=18%2B" class="adult-link">+18</a>
         </div>
       </div>
@@ -360,6 +362,7 @@
             <option value="Comedy">Comedy</option>
             <option value="Thriller">Thriller</option>
             <option value="Хятад кино">Хятад кино</option>
+            <option value="Олон ангит">Олон ангит</option>
             <option value="+18">+18</option>
           </select>
         </div>
@@ -407,13 +410,15 @@
     const MOVIES_API = "/api/movies";
     const ADULT_GENRE_LABEL = "+18";
     const CHINESE_GENRE_LABEL = "Хятад кино";
-    const GENRES = ["Drama", "Action", "Comedy", "Thriller", CHINESE_GENRE_LABEL, ADULT_GENRE_LABEL];
+    const SERIES_GENRE_LABEL = "Олон ангит";
+    const GENRES = ["Drama", "Action", "Comedy", "Thriller", CHINESE_GENRE_LABEL, SERIES_GENRE_LABEL, ADULT_GENRE_LABEL];
     const GRADIENTS = {
       Drama: "linear-gradient(155deg, #273759, #3b2439 55%, #0c0f17)",
       Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
       Comedy: "linear-gradient(155deg, #7c4a12, #2b2136 55%, #0c0f17)",
       Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)",
       "Хятад кино": "linear-gradient(155deg, #6b1d1d, #3b141a 55%, #0c0f17)",
+      "Олон ангит": "linear-gradient(155deg, #164e63, #1e293b 55%, #0c0f17)",
       "+18": "linear-gradient(155deg, #6b1124, #280d18 55%, #090b10)"
     };
     const GENRE_MAP = {
@@ -432,6 +437,9 @@
       "хятад": CHINESE_GENRE_LABEL,
       china: CHINESE_GENRE_LABEL,
       chinese: CHINESE_GENRE_LABEL,
+      "олон ангит": SERIES_GENRE_LABEL,
+      series: SERIES_GENRE_LABEL,
+      "цуврал": SERIES_GENRE_LABEL,
       "+18": ADULT_GENRE_LABEL,
       "18+": ADULT_GENRE_LABEL,
       adult: ADULT_GENRE_LABEL,
@@ -496,6 +504,22 @@
       }
     }
 
+    function withPosterVersion(url, version) {
+      const clean = String(url || "").trim();
+      if (!clean || !version || clean.startsWith("data:")) return clean;
+      const sep = clean.includes("?") ? "&" : "?";
+      return `${clean}${sep}v=${encodeURIComponent(String(version))}`;
+    }
+
+    function isSeriesMovie(movie) {
+      if (!movie) return false;
+      if (Boolean(movie.is_series || movie.isSeries || movie.series)) return true;
+      const typeStr = String(movie.type || movie.content_type || movie.format || "").toLowerCase();
+      if (typeStr.includes("series") || typeStr.includes("цуврал") || typeStr.includes("олон ангит")) return true;
+      const raw = Array.isArray(movie.genres) ? movie.genres : [movie.genre];
+      return raw.some(g => ["олон ангит", "series", "цуврал"].includes(String(g || "").trim().toLowerCase()));
+    }
+
     function normalizeGenres(movieOrInput) {
       const isObj = movieOrInput && typeof movieOrInput === "object" && !Array.isArray(movieOrInput);
       const raw = isObj
@@ -515,6 +539,9 @@
           || rating.includes("18") || rating.includes("nc-17") || rating.includes("xxx");
         if (flaggedAdult && !normalized.includes(ADULT_GENRE_LABEL)) {
           normalized.push(ADULT_GENRE_LABEL);
+        }
+        if (isSeriesMovie(movieOrInput) && !normalized.includes(SERIES_GENRE_LABEL)) {
+          normalized.push(SERIES_GENRE_LABEL);
         }
       }
       return normalized.length ? normalized : ["Drama"];
@@ -559,10 +586,11 @@
 
     function getPosterUrl(movie) {
       const vid = getVideoId(movie);
+      const version = movie?.updated_at || "";
       const custom = String(movie?.custom_poster_url || "").trim();
       const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
-      if (custom && isSafeMediaUrl(custom)) return custom;
-      if (rawPoster && isSafeMediaUrl(rawPoster)) return rawPoster;
+      if (custom && isSafeMediaUrl(custom)) return withPosterVersion(custom, version);
+      if (rawPoster && isSafeMediaUrl(rawPoster)) return withPosterVersion(rawPoster, version);
       return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
     }
 
@@ -785,11 +813,14 @@
       let totalShown = 0;
       const html = genresToShow.map(genre => {
         const isAdultRow = genre === ADULT_GENRE_LABEL;
+        const isSeriesRow = genre === SERIES_GENRE_LABEL;
         if (isAdultRow && !isAdultVerified()) return "";
         const matches = allMovies.filter(m => {
           const matchGenre = isAdultRow
             ? isAdultMovie(m)
-            : normalizeGenres(m).some(g => g.toLowerCase() === genre.toLowerCase());
+            : isSeriesRow
+              ? isSeriesMovie(m)
+              : normalizeGenres(m).some(g => g.toLowerCase() === genre.toLowerCase());
           return matchGenre && (!q || m.title.toLowerCase().includes(q));
         });
         if (!matches.length) return "";
@@ -808,6 +839,7 @@
                 const unlocked = activePass || purchased;
                 const price = getMoviePrice(m);
                 const adult = isAdultMovie(m);
+                const series = isSeriesMovie(m);
                 const badgeText = activePass ? "БАГЦ" : (purchased ? "АВСАН" : `${price.toLocaleString()}₮`);
                 const badgeClass = unlocked ? "open" : "buy";
                 const btnText = unlocked ? "Үзэх" : `QPay · ${price.toLocaleString()}₮`;
@@ -816,7 +848,10 @@
                     <div class="poster" style="background:${gradient}">
                       ${posterHtml(m, genre)}
                       <div class="poster-top">
-                        <span class="tag ${adult ? "adult" : ""}">${escapeHtml(adult ? ADULT_GENRE_LABEL : genre)}</span>
+                        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                          <span class="tag ${adult ? "adult" : ""}">${escapeHtml(adult ? ADULT_GENRE_LABEL : genre)}</span>
+                          ${series ? `<span class="tag series">Олон ангит</span>` : ""}
+                        </div>
                         <span class="tag ${badgeClass}">${escapeHtml(badgeText)}</span>
                       </div>
                       <div class="poster-title">${escapeHtml(m.title)}</div>
