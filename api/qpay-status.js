@@ -1,7 +1,7 @@
 import {
   getInvoiceRecord,
   grantEntitlementIdempotent,
-  saveInvoiceMeta,
+  updateInvoiceStatus,
 } from "../lib/qpay-store.js";
 
 const PAID_STATUSES = new Set(["PAID", "COMPLETED", "SETTLED", "SUCCESS"]);
@@ -22,8 +22,8 @@ export default async function handler(req, res) {
   }
 
   try {
-    const cached = getInvoiceRecord(invoiceId);
-    if (cached?.granted) {
+    const cached = await getInvoiceRecord(invoiceId);
+    if (cached?.granted_at) {
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({
         invoiceId,
@@ -32,8 +32,7 @@ export default async function handler(req, res) {
         amount: cached.amount,
         granted: true,
         alreadyGranted: true,
-        grantedAt: cached.grantedAt,
-        entitlement: cached.entitlement,
+        grantedAt: cached.granted_at,
       });
     }
 
@@ -65,15 +64,13 @@ export default async function handler(req, res) {
     );
     const amount = Number.isFinite(rawAmount) ? rawAmount : 0;
 
-    saveInvoiceMeta(invoiceId, {
-      status: status || (paid ? "PAID" : "PENDING"),
-      paid,
-      amount,
-    });
+    if (cached && !paid && status && status !== cached.status) {
+      await updateInvoiceStatus(invoiceId, status);
+    }
 
     let grantResult = null;
     if (paid) {
-      grantResult = grantEntitlementIdempotent({
+      grantResult = await grantEntitlementIdempotent({
         invoiceId,
         amount,
         source: "status",
@@ -92,11 +89,11 @@ export default async function handler(req, res) {
       invoiceId,
       status: status || (paid ? "PAID" : "PENDING"),
       paid,
-      amount,
-      granted: Boolean(grantResult?.record?.granted),
+      amount: amount || cached?.amount || 0,
+      granted: Boolean(grantResult?.granted || grantResult?.alreadyGranted),
       alreadyGranted: Boolean(grantResult?.alreadyGranted),
-      grantedAt: grantResult?.record?.grantedAt || null,
-      entitlement: grantResult?.record?.entitlement || null,
+      grantedAt: grantResult?.record?.granted_at || null,
+      entitlement: grantResult?.entitlement || null,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Серверийн алдаа." });
