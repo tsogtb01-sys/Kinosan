@@ -56,6 +56,29 @@ function normalizeGenres(input) {
   return out;
 }
 
+function parseViewsInput(body) {
+  const raw =
+    body?.views !== undefined
+      ? body.views
+      : body?.view_count !== undefined
+        ? body.view_count
+        : body?.views_count;
+  if (raw === undefined || raw === null || String(raw).trim() === "") {
+    return { provided: false, value: 0 };
+  }
+  const n = Number(String(raw).replace(/[^\d.-]/g, ""));
+  if (!Number.isFinite(n) || n < 0) {
+    return { provided: false, value: 0 };
+  }
+  return { provided: true, value: Math.floor(n) };
+}
+
+function normalizeViewsOutput(meta, extraViews = 0) {
+  const raw = meta?.views ?? meta?.view_count ?? extraViews ?? 0;
+  const n = Number(String(raw).replace(/[^\d.-]/g, ""));
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+
 export default async function handler(req, res) {
   const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID || "857768";
   const apiKey = process.env.BUNNY_STREAM_API_KEY;
@@ -126,6 +149,8 @@ export default async function handler(req, res) {
       director,
       is_adult,
       is_series,
+      views,
+      viewsProvided,
     }
   ) => {
     if (!supabaseUrl || !serviceKey || !videoId) {
@@ -154,6 +179,9 @@ export default async function handler(req, res) {
     }
     if (typeof is_series === "boolean") {
       payload.is_series = is_series;
+    }
+    if (viewsProvided) {
+      payload.views = Math.max(0, Math.floor(Number(views) || 0));
     }
 
     const r = await fetch(
@@ -184,7 +212,8 @@ export default async function handler(req, res) {
     extraGenres = [],
     extraDirector = "",
     extraIsAdult = false,
-    extraIsSeries = false
+    extraIsSeries = false,
+    extraViews = 0
   ) => {
     const meta = metaMap.get(v.guid) || {};
     const genres = normalizeGenres(
@@ -197,6 +226,7 @@ export default async function handler(req, res) {
     const encodedId = encodeURIComponent(v.guid);
     const isAdult = Boolean(meta.is_adult ?? extraIsAdult) || genres.includes("+18");
     const isSeries = Boolean(meta.is_series ?? extraIsSeries) || genres.includes("Олон ангит");
+    const views = normalizeViewsOutput(meta, extraViews);
 
     return {
       id: v.guid,
@@ -210,6 +240,8 @@ export default async function handler(req, res) {
       is_series: isSeries,
       director: meta.director || extraDirector || "",
       description: meta.description || "",
+      views,
+      view_count: views,
       video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${v.guid}`,
       custom_poster_url: customPoster,
       poster_url: customPoster || `/api/thumbnail?id=${encodedId}`,
@@ -267,6 +299,7 @@ export default async function handler(req, res) {
     const clearPoster = Boolean(body.clear_poster || body.clearPoster);
     const description = String(body.description || body.storyline || "").trim();
     const director = String(body.director || "").trim();
+    const parsedViews = parseViewsInput(body);
 
     if (existingVideoId) {
       const [checkRes, prevMeta] = await Promise.all([
@@ -302,6 +335,8 @@ export default async function handler(req, res) {
         director,
         is_adult: isAdult,
         is_series: isSeries,
+        views: parsedViews.value,
+        viewsProvided: parsedViews.provided,
       });
 
       const metaMap = new Map();
@@ -318,7 +353,8 @@ export default async function handler(req, res) {
         effectiveGenres,
         director,
         isAdult,
-        isSeries
+        isSeries,
+        parsedViews.provided ? parsedViews.value : normalizeViewsOutput(prevMeta)
       );
       mapped.meta_saved = !saved.error;
       if (saved.error) mapped.meta_error = saved.error;
@@ -344,6 +380,8 @@ export default async function handler(req, res) {
       director,
       is_adult: isAdult,
       is_series: isSeries,
+      views: parsedViews.value,
+      viewsProvided: true,
     });
 
     const metaMap = new Map();
@@ -356,7 +394,8 @@ export default async function handler(req, res) {
       genres,
       director,
       isAdult,
-      isSeries
+      isSeries,
+      parsedViews.value
     );
     mapped.meta_saved = !saved.error;
     if (saved.error) mapped.meta_error = saved.error;
