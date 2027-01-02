@@ -90,6 +90,8 @@
           <a href="genre.html?genre=Action">Action</a>
           <a href="genre.html?genre=Comedy">Comedy</a>
           <a href="genre.html?genre=Thriller">Thriller</a>
+          <a href="genre.html?genre=%D0%A5%D1%8F%D1%82%D0%B0%D0%B4%20%D0%BA%D0%B8%D0%BD%D0%BE">Хятад кино</a>
+          <a href="genre.html?genre=%D0%9E%D0%BB%D0%BE%D0%BD%20%D0%B0%D0%BD%D0%B3%D0%B8%D1%82">Олон ангит</a>
           <a href="genre.html?genre=18%2B" class="adult-link">+18</a>
         </div>
       </div>
@@ -164,6 +166,8 @@
       Action: "linear-gradient(155deg, #5c161d, #1f1426 55%, #0c0f17)",
       Comedy: "linear-gradient(155deg, #7c4a12, #2b2136 55%, #0c0f17)",
       Thriller: "linear-gradient(155deg, #3b1d4a, #181c2b 55%, #0c0f17)",
+      "Хятад кино": "linear-gradient(155deg, #4b1d24, #1b2234 55%, #0c0f17)",
+      "Олон ангит": "linear-gradient(155deg, #1b3b4b, #1e1e36 55%, #0c0f17)",
       "+18": "linear-gradient(155deg, #6b1124, #280d18 55%, #090b10)"
     };
     let toastTimer = null;
@@ -188,20 +192,23 @@
       const sep = clean.includes("?") ? "&" : "?";
       return `${clean}${sep}v=${encodeURIComponent(String(version))}`;
     }
-    function getPosterUrl(movie) {
+    function getThumbnailFallback(movie) {
       const vid = getVideoId(movie);
+      if (!vid) return "";
+      return withPosterVersion(`/api/thumbnail?id=${encodeURIComponent(vid)}`, movie?.updated_at || "");
+    }
+    function getPosterUrl(movie) {
       const version = movie?.updated_at || "";
       const custom = String(movie?.custom_poster_url || "").trim();
       const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
       if (custom && isSafeMediaUrl(custom)) return withPosterVersion(custom, version);
       if (rawPoster && isSafeMediaUrl(rawPoster)) return withPosterVersion(rawPoster, version);
-      return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+      return getThumbnailFallback(movie);
     }
     function posterHtml(movie, bg) {
-      const vid = getVideoId(movie);
       const src = getPosterUrl(movie);
       if (!src) return "";
-      const fallback = vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+      const fallback = getThumbnailFallback(movie);
       const onerr = fallback && fallback !== src
         ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(fallback)}';}else{this.remove();}`
         : `this.remove();`;
