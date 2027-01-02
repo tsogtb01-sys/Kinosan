@@ -17,6 +17,21 @@ export default async function handler(req, res) {
 
   try {
     const supabase = getSupabase();
+    res.setHeader("Cache-Control", "no-store");
+
+    if (req.query?.view === "finance") {
+      const { data, error } = await supabase
+        .from("qpay_invoices")
+        .select("invoice_id, contact, kind, target_id, amount, status, paid_at, granted_at, created_at")
+        .eq("status", "PAID")
+        .order("created_at", { ascending: false })
+        .limit(1000);
+
+      if (error) throw error;
+
+      return res.status(200).json({ invoices: Array.isArray(data) ? data : [] });
+    }
+
     const { data, error } = await supabase
       .from("app_users")
       .select("contact, name, expires_at, permanent, purchased_ids, updated_at")
@@ -33,7 +48,6 @@ export default async function handler(req, res) {
       updatedAt: row.updated_at,
     }));
 
-    res.setHeader("Cache-Control", "no-store");
     return res.status(200).json({ users });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Серверийн алдаа." });
