@@ -57,7 +57,10 @@
     @media (max-width: 1100px) { .grid-6 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     @media (max-width: 760px) { .grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nav-pills { display: none; } }
     .movie-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
-    .poster { aspect-ratio: 2 / 3; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 0 -90px 55px rgba(9,11,16,0.92); }
+    .poster { position: relative; aspect-ratio: 2 / 3; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+    .poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+    .poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(9,11,16,0.12) 0%, rgba(9,11,16,0.94) 100%); z-index: 1; pointer-events: none; }
+    .poster-top, .poster-title { position: relative; z-index: 2; }
     .poster-top { display: flex; justify-content: space-between; gap: 4px; }
     .tag { font-size: 0.66rem; padding: 2px 7px; border-radius: 999px; background: rgba(9,11,16,0.78); border: 1px solid var(--border); color: #86efac; align-self: flex-start; }
     .tag.adult { border-color: rgba(244,63,94,0.55); color: #fda4af; background: rgba(127,29,29,0.65); font-weight: 800; }
@@ -122,7 +125,7 @@
           <span>Миний багц</span>
         </a>
         <a class="profile-item" href="settings.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06-.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
           <span>Тохиргоо</span>
         </a>
         <div class="profile-divider"></div>
@@ -171,6 +174,39 @@
     function formatContact(c) { if (!c) return ""; const d = c.replace(/^\+976/, "").replace(/\D/g, ""); return c.startsWith("+976") && d.length === 8 ? `+976 ${d.slice(0,4)} ${d.slice(4)}` : c; }
     const normalizeContact = c => String(c || "").replace(/\D/g, "");
     const getVideoId = m => String(m?.bunny_video_id || m?.video_id || m?.id || "").trim();
+    function isSafeMediaUrl(url) {
+      try {
+        const parsed = new URL(url, window.location.origin);
+        return parsed.protocol === "https:" || parsed.protocol === "http:" || parsed.protocol === "data:";
+      } catch {
+        return false;
+      }
+    }
+    function withPosterVersion(url, version) {
+      const clean = String(url || "").trim();
+      if (!clean || !version || clean.startsWith("data:")) return clean;
+      const sep = clean.includes("?") ? "&" : "?";
+      return `${clean}${sep}v=${encodeURIComponent(String(version))}`;
+    }
+    function getPosterUrl(movie) {
+      const vid = getVideoId(movie);
+      const version = movie?.updated_at || "";
+      const custom = String(movie?.custom_poster_url || "").trim();
+      const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
+      if (custom && isSafeMediaUrl(custom)) return withPosterVersion(custom, version);
+      if (rawPoster && isSafeMediaUrl(rawPoster)) return withPosterVersion(rawPoster, version);
+      return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+    }
+    function posterHtml(movie, bg) {
+      const vid = getVideoId(movie);
+      const src = getPosterUrl(movie);
+      if (!src) return "";
+      const fallback = vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+      const onerr = fallback && fallback !== src
+        ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(fallback)}';}else{this.remove();}`
+        : `this.remove();`;
+      return `<img class="poster-img" src="${escapeHtml(src)}" alt="${escapeHtml(movie.title)}" loading="lazy" style="background:${bg}" onerror="${onerr}" />`;
+    }
     function isAdultMovie(m) {
       if (!m) return false;
       if (Boolean(m.is_adult || m.isAdult || m.adult)) return true;
@@ -277,6 +313,7 @@
         return `
         <article class="movie-card">
           <div class="poster" style="background:${bg}">
+            ${posterHtml(m, bg)}
             <div class="poster-top">
               <span class="tag">${escapeHtml(m.genre || "Кино")}</span>
               ${adult ? `<span class="tag adult">${ADULT_GENRE_LABEL}</span>` : ""}
