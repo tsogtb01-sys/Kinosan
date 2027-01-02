@@ -420,6 +420,28 @@
       localStorage.setItem(CLEANED_KEY, "1");
     }
 
+    function mergeMoviesWithCache(apiList, cachedList) {
+      const byKey = new Map();
+      for (const item of (Array.isArray(cachedList) ? cachedList : [])) {
+        const k = String(item?.bunny_video_id || item?.id || item?.title || "").trim();
+        if (k) byKey.set(k, item);
+      }
+      return (Array.isArray(apiList) ? apiList : []).map(item => {
+        const k = String(item?.bunny_video_id || item?.id || item?.title || "").trim();
+        const prev = k ? byKey.get(k) : null;
+        const apiViews = normalizeViews(item?.views ?? item?.view_count ?? item?.views_count);
+        const prevViews = normalizeViews(prev?.views ?? prev?.view_count ?? prev?.views_count);
+        const hasExplicitViews = item?.views !== undefined || item?.view_count !== undefined || item?.views_count !== undefined;
+        const finalViews = hasExplicitViews ? apiViews : Math.max(apiViews, prevViews);
+        return {
+          ...(prev || {}),
+          ...item,
+          views: finalViews,
+          view_count: finalViews,
+        };
+      });
+    }
+
     function currentMonthKey(offsetMonths = 0) {
       const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offsetMonths);
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -767,14 +789,16 @@
 
     async function renderMovies() {
       const tbody = document.getElementById("moviesBody");
+      const prevCache = readJSON(MOVIES_KEY, []);
       let movies = [];
       try {
-        movies = await apiListMovies();
+        const apiList = await apiListMovies();
+        movies = mergeMoviesWithCache(apiList, prevCache);
         cachedMovies = movies;
         saveJSON(MOVIES_KEY, movies);
       } catch (err) {
         console.error(err);
-        movies = readJSON(MOVIES_KEY, []);
+        movies = prevCache;
         cachedMovies = movies;
         showToast("API-аас кино уншихад алдаа гарлаа.");
       }
@@ -1069,10 +1093,22 @@
         };
 
         const saved = await apiInsertMovie(payload);
+        const savedRecord = {
+          ...payload,
+          ...(saved && typeof saved === "object" ? saved : {}),
+          views: normalizeViews(saved?.views ?? saved?.view_count ?? views),
+          view_count: normalizeViews(saved?.views ?? saved?.view_count ?? views),
+          updated_at: saved?.updated_at || new Date().toISOString(),
+        };
+        const currentCache = readJSON(MOVIES_KEY, []);
+        saveJSON(MOVIES_KEY, [savedRecord, ...currentCache]);
+
         if (MOVIE_UPLOAD_COST_MNT > 0) {
           recordFinanceAuto("expense", `Кино: ${payload.title}`, MOVIE_UPLOAD_COST_MNT, { applyVerifyFee: false });
         }
         e.target.reset();
+        mViews.value = "";
+        mPrice.value = "";
         mIsAdult.checked = false;
         mIsSeries.checked = false;
         mCustomGenre.hidden = true;
@@ -1082,7 +1118,7 @@
         posterPreviewUrl = "";
         await renderMovies();
         renderFinanceAndChart();
-        showToast(saved?.bunny_video_id ? "Кино болон metadata хадгалагдлаа." : "Кино нэмэгдлээ.");
+        showToast(savedRecord?.bunny_video_id ? "Кино болон metadata хадгалагдлаа." : "Кино нэмэгдлээ.");
       } catch (err) {
         console.error(err);
         showToast(err.message || "Кино нэмэхэд алдаа гарлаа.");
