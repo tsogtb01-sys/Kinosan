@@ -1,10 +1,10 @@
 import { saveInvoiceMeta } from "../lib/qpay-store.js";
 
 const PLAN_PRICES = {
-  "7d": { amount: 9500, label: "MNKINO 7 хоног" },
-  "1m": { amount: 19500, label: "MNKINO 1 сар" },
-  "3m": { amount: 39500, label: "MNKINO 3 сар" },
-  perm: { amount: 199500, label: "MNKINO Үүрдийн эрх" },
+  "7d": { amount: 9500, label: "MNDRAMA 7 хоног" },
+  "1m": { amount: 19500, label: "MNDRAMA 1 сар" },
+  "3m": { amount: 39500, label: "MNDRAMA 3 сар" },
+  perm: { amount: 199500, label: "MNDRAMA Үүрдийн эрх" },
 };
 
 const DEFAULT_MOVIE_PRICE = 4500;
@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     }
 
     let amount = 0;
-    let description = "MNKINO";
+    let description = "MNDRAMA";
     let normalizedType = type;
     let targetId = "";
     let cleanEpisodeNumber = null;
@@ -97,7 +97,7 @@ export default async function handler(req, res) {
         cleanEpisodeNumber = epNum;
       }
       const epPart = cleanEpisodeNumber ? ` ${cleanEpisodeNumber}-р анги` : "";
-      const prefix = type === "series" ? "MNKINO цуврал" : "MNKINO кино";
+      const prefix = type === "series" ? "MNDRAMA цуврал" : "MNDRAMA кино";
       description = `${prefix} #${contentId.slice(0, 16)} ${titlePart}${epPart}`.trim();
     } else {
       return res.status(400).json({ error: "Төлбөрийн төрөл буруу байна." });
