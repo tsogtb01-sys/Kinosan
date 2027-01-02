@@ -34,7 +34,6 @@
     .plan ul { list-style: none; color: var(--muted); font-size: 0.92rem; display: grid; gap: 7px; }
     .toast { position: fixed; bottom: 22px; right: 22px; z-index: 90; background: var(--surface); border: 1px solid rgba(229,9,20,0.55); padding: 12px 16px; border-radius: 12px; font-size: 0.9rem; }
 
-    /* QPay modal */
     .qpay-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.78); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 18px; }
     .qpay-modal { width: min(440px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 22px; display: grid; gap: 14px; text-align: center; }
     .qpay-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
@@ -69,6 +68,8 @@
           <a href="genre.html?genre=Action">Action</a>
           <a href="genre.html?genre=Comedy">Comedy</a>
           <a href="genre.html?genre=Thriller">Thriller</a>
+          <a href="genre.html?genre=%D0%A5%D1%8F%D1%82%D0%B0%D0%B4%20%D0%BA%D0%B8%D0%BD%D0%BE">Хятад кино</a>
+          <a href="genre.html?genre=%D0%9E%D0%BB%D0%BE%D0%BD%20%D0%B0%D0%BD%D0%B3%D0%B8%D1%82">Олон ангит</a>
           <a href="genre.html?genre=18%2B" class="adult-link">+18</a>
         </div>
       </div>
@@ -134,7 +135,26 @@
     let activePayment = null;
 
     function readJSON(key, fallback) { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; } }
+    function writeJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
     function digitsOnly(s) { return String(s || "").replace(/\D/g, ""); }
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+    function isSafeUrl(url) {
+      const raw = String(url || "").trim();
+      if (!raw || /^javascript:/i.test(raw)) return false;
+      try {
+        const parsed = new URL(raw, window.location.origin);
+        return parsed.protocol === "https:" || parsed.protocol === "http:" || parsed.protocol === "data:" || /^[a-z][a-z0-9+.-]*:$/i.test(parsed.protocol);
+      } catch {
+        return false;
+      }
+    }
     function showToast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3000); }
     function currentMonthKey() {
       const d = new Date();
@@ -151,7 +171,7 @@
         amount: plan.price,
         auto: true
       });
-      localStorage.setItem(FINANCE_KEY, JSON.stringify(items));
+      writeJSON(FINANCE_KEY, items);
     }
 
     function activatePlan(contact, plan, invoiceId) {
@@ -159,24 +179,39 @@
       if (invoiceId && paidList.includes(invoiceId)) return;
       if (invoiceId) {
         paidList.push(invoiceId);
-        localStorage.setItem(PAID_INVOICES_KEY, JSON.stringify(paidList));
+        writeJSON(PAID_INVOICES_KEY, paidList);
       }
 
-      const s = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
+      const users = readJSON(USERS_KEY, []);
+      const idx = users.findIndex(u => digitsOnly(u.contact) === digitsOnly(contact));
+      const existingUser = idx !== -1 ? users[idx] : null;
+
+      const s = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false, purchasedIds: [] });
+      const mergedPurchased = [
+        ...new Set([
+          ...(Array.isArray(s.purchasedIds) ? s.purchasedIds : []),
+          ...(Array.isArray(existingUser?.purchasedIds) ? existingUser.purchasedIds : [])
+        ].map(String).filter(Boolean))
+      ];
+
       if (plan.permanent) {
         s.permanent = true;
       } else {
         s.permanent = false;
-        s.expiresAt = Math.max(Date.now(), s.expiresAt || 0) + plan.days * 86400000;
+        s.expiresAt = Math.max(Date.now(), Number(s.expiresAt || 0), Number(existingUser?.expiresAt || 0)) + plan.days * 86400000;
       }
-      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      s.purchasedIds = mergedPurchased;
+      writeJSON(SESSION_KEY, s);
 
-      const users = readJSON(USERS_KEY, []);
-      const idx = users.findIndex(u => digitsOnly(u.contact) === digitsOnly(contact));
       if (idx !== -1) {
-        users[idx].expiresAt = s.expiresAt || 0;
-        users[idx].permanent = Boolean(s.permanent);
-        localStorage.setItem(USERS_KEY, JSON.stringify(users));
+        users[idx] = {
+          ...existingUser,
+          expiresAt: s.expiresAt || 0,
+          permanent: Boolean(s.permanent),
+          purchasedIds: mergedPurchased,
+          updatedAt: new Date().toISOString()
+        };
+        writeJSON(USERS_KEY, users);
       }
 
       recordIncome(contact, plan, invoiceId);
@@ -225,8 +260,9 @@
 
       const qrImg = document.getElementById("qpayQrImg");
       if (invoice.qrImage) {
-        qrImg.src = invoice.qrImage.startsWith("data:") ? invoice.qrImage : `data:image/png;base64,${invoice.qrImage}`;
-        qrImg.hidden = false;
+        const src = String(invoice.qrImage).startsWith("data:") ? invoice.qrImage : `data:image/png;base64,${invoice.qrImage}`;
+        qrImg.src = isSafeUrl(src) ? src : "";
+        qrImg.hidden = !qrImg.src;
       } else {
         qrImg.hidden = true;
       }
@@ -237,12 +273,18 @@
 
       const banksEl = document.getElementById("qpayBanks");
       const urls = Array.isArray(invoice.urls) ? invoice.urls : [];
-      banksEl.innerHTML = urls.map(u => `
-        <a class="bank-link" href="${u.link}" target="_blank" rel="noopener noreferrer">
-          ${u.logo ? `<img src="${u.logo}" alt="" />` : ""}
-          <span>${u.name || u.description || "Банк"}</span>
-        </a>
-      `).join("");
+      banksEl.innerHTML = urls.map(u => {
+        const href = String(u?.link || u?.url || u?.deeplink || "").trim();
+        if (!isSafeUrl(href)) return "";
+        const logo = String(u?.logo || "").trim();
+        const safeLogo = isSafeUrl(logo) ? logo : "";
+        return `
+          <a class="bank-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">
+            ${safeLogo ? `<img src="${escapeHtml(safeLogo)}" alt="" />` : ""}
+            <span>${escapeHtml(u.name || u.description || "Банк")}</span>
+          </a>
+        `;
+      }).join("");
 
       document.getElementById("qpayBackdrop").hidden = false;
       stopPolling();
@@ -251,7 +293,7 @@
 
     function render() {
       const s = readJSON(SESSION_KEY, { contact: null, name: null, expiresAt: 0, permanent: false });
-      const active = Boolean(s.contact) && (Boolean(s.permanent) || Date.now() < (s.expiresAt || 0));
+      const active = Boolean(s.contact) && (Boolean(s.permanent) || Date.now() < Number(s.expiresAt || 0));
       document.getElementById("memberBadge").textContent = s.contact ? (s.name || s.contact) : "Зочин";
       document.getElementById("passInfo").textContent = active
         ? (s.permanent ? "Идэвхтэй эрх: Үүрдийн эрх идэвхтэй." : `Идэвхтэй эрх: ${new Date(s.expiresAt).toLocaleDateString("mn-MN")} хүртэл бүх кино нээлттэй.`)
@@ -259,11 +301,11 @@
       document.getElementById("plansGrid").innerHTML = PLANS.map(p => `
         <div class="plan ${p.featured ? "featured" : ""}">
           <div>
-            <div style="color:var(--muted);font-size:0.88rem;">${p.label}</div>
+            <div style="color:var(--muted);font-size:0.88rem;">${escapeHtml(p.label)}</div>
             <div class="price">${p.price.toLocaleString()}₮</div>
-            <ul><li>• Бүх кино, цуврал хязгааргүй</li><li>• ${p.desc}</li></ul>
+            <ul><li>• Бүх кино, цуврал хязгааргүй</li><li>• ${escapeHtml(p.desc)}</li></ul>
           </div>
-          <button type="button" class="accent" data-plan="${p.id}">Сонгох</button>
+          <button type="button" class="accent" data-plan="${escapeHtml(p.id)}">Сонгох</button>
         </div>
       `).join("");
     }
