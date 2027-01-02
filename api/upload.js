@@ -1,3 +1,9 @@
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -10,6 +16,7 @@ export default async function handler(req, res) {
 
   const libraryId = process.env.BUNNY_STREAM_LIBRARY_ID || "857768";
   const apiKey = process.env.BUNNY_STREAM_API_KEY;
+  const pullZone = process.env.BUNNY_STREAM_CDN_HOSTNAME || `vz-${libraryId}.b-cdn.net`;
 
   if (!apiKey) {
     return res.status(500).json({ error: "Missing BUNNY_STREAM_API_KEY" });
@@ -33,7 +40,7 @@ export default async function handler(req, res) {
     title = title.replace(/\.[^./\\]+$/, "").trim().slice(0, 200) || `video-${Date.now()}`;
 
     const createRes = await fetch(
-      `https://video.bunnycdn.com/library/${libraryId}/videos`,
+      `https://video.bunnycdn.com/library/${encodeURIComponent(libraryId)}/videos`,
       {
         method: "POST",
         headers: {
@@ -52,9 +59,10 @@ export default async function handler(req, res) {
     }
 
     videoId = created.guid;
+    const encodedId = encodeURIComponent(videoId);
 
     const uploadRes = await fetch(
-      `https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`,
+      `https://video.bunnycdn.com/library/${encodeURIComponent(libraryId)}/videos/${encodedId}`,
       {
         method: "PUT",
         headers: {
@@ -68,10 +76,13 @@ export default async function handler(req, res) {
 
     if (!uploadRes.ok) {
       const errText = await uploadRes.text().catch(() => "");
-      await fetch(`https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`, {
-        method: "DELETE",
-        headers: { AccessKey: apiKey },
-      }).catch(() => {});
+      await fetch(
+        `https://video.bunnycdn.com/library/${encodeURIComponent(libraryId)}/videos/${encodedId}`,
+        {
+          method: "DELETE",
+          headers: { AccessKey: apiKey },
+        }
+      ).catch(() => {});
 
       return res.status(uploadRes.status).json({
         error: errText || "Bunny Stream upload failed",
@@ -79,8 +90,9 @@ export default async function handler(req, res) {
       });
     }
 
-    const posterUrl = `https://vz-${libraryId}.b-cdn.net/${videoId}/thumbnail.jpg`;
-    const embedUrl = `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`;
+    const fallbackPosterUrl = `/api/thumbnail?id=${encodedId}`;
+    const cdnPosterUrl = `https://${pullZone}/${encodedId}/thumbnail.jpg`;
+    const embedUrl = `https://iframe.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodedId}`;
 
     return res.status(200).json({
       id: videoId,
@@ -88,23 +100,20 @@ export default async function handler(req, res) {
       title,
       video_url: embedUrl,
       embed_url: embedUrl,
-      poster_url: posterUrl,
-      thumbnail_url: posterUrl,
+      poster_url: fallbackPosterUrl,
+      thumbnail_url: cdnPosterUrl,
     });
   } catch (err) {
     if (videoId) {
-      await fetch(`https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`, {
-        method: "DELETE",
-        headers: { AccessKey: apiKey },
-      }).catch(() => {});
+      await fetch(
+        `https://video.bunnycdn.com/library/${encodeURIComponent(libraryId)}/videos/${encodeURIComponent(videoId)}`,
+        {
+          method: "DELETE",
+          headers: { AccessKey: apiKey },
+        }
+      ).catch(() => {});
     }
     console.error("Bunny upload error:", err);
     return res.status(500).json({ error: err?.message || "Upload failed" });
   }
 }
-
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
