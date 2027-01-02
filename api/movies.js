@@ -102,7 +102,7 @@ export default async function handler(req, res) {
 
   const upsertMeta = async (
     videoId,
-    { genres, poster_url, clear_poster, description, director, is_adult }
+    { genres, poster_url, clear_poster, description, director, is_adult, is_series }
   ) => {
     if (!supabaseUrl || !serviceKey || !videoId) {
       return { row: null, error: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY" };
@@ -125,6 +125,9 @@ export default async function handler(req, res) {
     }
     if (typeof is_adult === "boolean") {
       payload.is_adult = is_adult;
+    }
+    if (typeof is_series === "boolean") {
+      payload.is_series = is_series;
     }
 
     const r = await fetch(
@@ -226,7 +229,9 @@ export default async function handler(req, res) {
         ...(isSeries ? ["Олон ангит"] : []),
       ]),
     ];
-    const requestedPosterUrl = sanitizeUrl(body.poster_url || body.posterUrl || "");
+    const requestedPosterUrl = sanitizeUrl(
+      body.poster_url || body.posterUrl || body.custom_poster_url || ""
+    );
     const clearPoster = Boolean(body.clear_poster || body.clearPoster);
     const description = String(body.description || body.storyline || "").trim();
     const director = String(body.director || "").trim();
@@ -256,6 +261,7 @@ export default async function handler(req, res) {
         description,
         director,
         is_adult: isAdult,
+        is_series: isSeries,
       });
       const metaMap = new Map();
       if (saved.row) metaMap.set(existingVideoId, saved.row);
@@ -289,6 +295,7 @@ export default async function handler(req, res) {
       description,
       director,
       is_adult: isAdult,
+      is_series: isSeries,
     });
     const metaMap = new Map();
     if (saved.row) metaMap.set(created.guid, saved.row);
