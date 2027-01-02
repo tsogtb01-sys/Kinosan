@@ -15,17 +15,14 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: "Missing BUNNY_STREAM_API_KEY" });
   }
 
+  const contentLength = Number(req.headers["content-length"] || 0);
+  if (req.headers["content-length"] !== undefined && contentLength <= 0) {
+    return res.status(400).json({ error: "Empty file" });
+  }
+
+  let videoId = "";
+
   try {
-    const chunks = [];
-    for await (const chunk of req) {
-      chunks.push(chunk);
-    }
-    const buffer = Buffer.concat(chunks);
-
-    if (!buffer.length) {
-      return res.status(400).json({ error: "Empty file" });
-    }
-
     const rawName = String(req.headers["x-file-name"] || `video-${Date.now()}`);
     let title = rawName;
     try {
@@ -33,7 +30,7 @@ export default async function handler(req, res) {
     } catch {
       title = rawName;
     }
-    title = title.trim() || `video-${Date.now()}`;
+    title = title.replace(/\.[^./\\]+$/, "").trim().slice(0, 200) || `video-${Date.now()}`;
 
     const createRes = await fetch(
       `https://video.bunnycdn.com/library/${libraryId}/videos`,
@@ -54,7 +51,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const videoId = created.guid;
+    videoId = created.guid;
 
     const uploadRes = await fetch(
       `https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`,
@@ -64,27 +61,43 @@ export default async function handler(req, res) {
           AccessKey: apiKey,
           "Content-Type": "application/octet-stream",
         },
-        body: buffer,
+        body: req,
+        duplex: "half",
       }
     );
 
     if (!uploadRes.ok) {
       const errText = await uploadRes.text().catch(() => "");
+      await fetch(`https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`, {
+        method: "DELETE",
+        headers: { AccessKey: apiKey },
+      }).catch(() => {});
+
       return res.status(uploadRes.status).json({
         error: errText || "Bunny Stream upload failed",
         bunny_video_id: videoId,
       });
     }
 
+    const posterUrl = `https://vz-${libraryId}.b-cdn.net/${videoId}/thumbnail.jpg`;
+    const embedUrl = `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`;
+
     return res.status(200).json({
       id: videoId,
       bunny_video_id: videoId,
-      video_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`,
-      embed_url: `https://iframe.mediadelivery.net/embed/${libraryId}/${videoId}`,
-      poster_url: `https://vz-${libraryId}.b-cdn.net/${videoId}/thumbnail.jpg`,
-      thumbnail_url: `https://vz-${libraryId}.b-cdn.net/${videoId}/thumbnail.jpg`,
+      title,
+      video_url: embedUrl,
+      embed_url: embedUrl,
+      poster_url: posterUrl,
+      thumbnail_url: posterUrl,
     });
   } catch (err) {
+    if (videoId) {
+      await fetch(`https://video.bunnycdn.com/library/${libraryId}/videos/${videoId}`, {
+        method: "DELETE",
+        headers: { AccessKey: apiKey },
+      }).catch(() => {});
+    }
     console.error("Bunny upload error:", err);
     return res.status(500).json({ error: err?.message || "Upload failed" });
   }
