@@ -30,24 +30,42 @@ function isTrustedPosterUrl(rawUrl, supabaseUrl, pullZone) {
 async function fetchSupabasePosterUrl(videoId, supabaseUrl, serviceKey) {
   if (!supabaseUrl || !serviceKey || !videoId) return "";
 
-  try {
-    const endpoint =
-      `${supabaseUrl}/rest/v1/movie_meta` +
-      `?select=poster_url,custom_poster_url&bunny_video_id=eq.${encodeURIComponent(videoId)}&limit=1`;
-    const r = await fetch(endpoint, {
-      headers: {
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey,
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!r.ok) return "";
-    const rows = await r.json().catch(() => []);
-    const row = Array.isArray(rows) ? rows[0] : null;
-    return sanitizeHttpUrl(row?.custom_poster_url || row?.poster_url || "");
-  } catch {}
+  const queries = [
+    "select=custom_poster_url,poster_url",
+    "select=poster_url",
+  ];
+
+  for (const selectQuery of queries) {
+    try {
+      const endpoint =
+        `${supabaseUrl}/rest/v1/movie_meta` +
+        `?${selectQuery}&bunny_video_id=eq.${encodeURIComponent(videoId)}&limit=1`;
+      const r = await fetch(endpoint, {
+        headers: {
+          Authorization: `Bearer ${serviceKey}`,
+          apikey: serviceKey,
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!r.ok) continue;
+      const rows = await r.json().catch(() => []);
+      const row = Array.isArray(rows) ? rows[0] : null;
+      const found = sanitizeHttpUrl(row?.custom_poster_url || row?.poster_url || "");
+      if (found) return found;
+    } catch {}
+  }
+
   return "";
+}
+
+function sendImage(res, req, buf, contentType, cacheControl) {
+  res.setHeader("Content-Type", contentType || "image/jpeg");
+  res.setHeader("Cache-Control", cacheControl);
+  if (req.method === "HEAD") {
+    return res.status(200).end();
+  }
+  return res.status(200).send(buf);
 }
 
 export default async function handler(req, res) {
@@ -85,9 +103,13 @@ export default async function handler(req, res) {
       });
       if (posterRes.ok) {
         const buf = Buffer.from(await posterRes.arrayBuffer());
-        res.setHeader("Content-Type", posterRes.headers.get("content-type") || "image/jpeg");
-        res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300");
-        return res.status(200).send(buf);
+        return sendImage(
+          res,
+          req,
+          buf,
+          posterRes.headers.get("content-type") || "image/jpeg",
+          "public, max-age=60, s-maxage=60, stale-while-revalidate=300"
+        );
       }
     } catch {}
   }
@@ -97,7 +119,11 @@ export default async function handler(req, res) {
     try {
       const r = await fetch(
         `https://video.bunnycdn.com/library/${libraryId}/videos/${encodeURIComponent(videoId)}`,
-        { headers: { AccessKey: apiKey }, cache: "no-store", signal: AbortSignal.timeout(6000) }
+        {
+          headers: { AccessKey: apiKey },
+          cache: "no-store",
+          signal: AbortSignal.timeout(6000),
+        }
       );
       if (!r.ok) {
         return res.status(r.status).end();
@@ -124,9 +150,13 @@ export default async function handler(req, res) {
       });
       if (imgRes.ok) {
         const buf = Buffer.from(await imgRes.arrayBuffer());
-        res.setHeader("Content-Type", imgRes.headers.get("content-type") || "image/jpeg");
-        res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300");
-        return res.status(200).send(buf);
+        return sendImage(
+          res,
+          req,
+          buf,
+          imgRes.headers.get("content-type") || "image/jpeg",
+          "public, max-age=60, s-maxage=60, stale-while-revalidate=300"
+        );
       }
     } catch {}
   }
