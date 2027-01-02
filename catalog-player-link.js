@@ -21,6 +21,13 @@
     }
   }
 
+  function withVersion(url, version) {
+    const clean = String(url || "").trim();
+    if (!clean || !version) return clean;
+    const sep = clean.includes("?") ? "&" : "?";
+    return `${clean}${sep}v=${encodeURIComponent(String(version))}`;
+  }
+
   function isAdultItem(item) {
     if (!item) return false;
     if (Boolean(item.is_adult || item.isAdult || item.adult)) return true;
@@ -31,6 +38,21 @@
       .some((g) => ["+18", "18+", "adult", "erotic", "насанд хүрэгчдийн"].includes(g));
   }
 
+  function resolvePosterUrl(item) {
+    const vid = String(item?.bunny_video_id || item?.video_id || item?.id || "").trim();
+    const version = item?.updated_at || "";
+    const custom = String(item?.custom_poster_url || "").trim();
+    const poster = String(item?.poster_url || item?.posterUrl || item?.poster || "").trim();
+    if (custom && isSafeHttpUrl(custom)) return withVersion(custom, version);
+    if (poster && (poster.startsWith("/") || isSafeHttpUrl(poster))) return withVersion(poster, version);
+    return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+  }
+
+  function resolveFallbackPosterUrl(item) {
+    const vid = String(item?.bunny_video_id || item?.video_id || item?.id || "").trim();
+    return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+  }
+
   function readSharedMovies() {
     try {
       const raw = JSON.parse(localStorage.getItem(MOVIES_KEY) || "[]");
@@ -39,6 +61,8 @@
         ...item,
         id: item && item.id != null ? String(item.id) : String(idx),
         videoUrl: isSafeHttpUrl(item && item.videoUrl) ? item.videoUrl.trim() : "",
+        posterUrl: resolvePosterUrl(item),
+        fallbackPosterUrl: resolveFallbackPosterUrl(item),
         isAdult: isAdultItem(item)
       }));
     } catch {
@@ -94,9 +118,13 @@
             const adultBadge = m.isAdult
               ? `<span style="display:inline-flex;align-items:center;justify-self:start;padding:2px 8px;border-radius:999px;background:rgba(127,29,29,0.65);border:1px solid rgba(244,63,94,0.55);color:#fda4af;font-size:0.72rem;font-weight:800;">${ADULT_GENRE_LABEL}</span>`
               : "";
+            const posterImg = m.posterUrl
+              ? `<img src="${escapeHtml(m.posterUrl)}"${m.fallbackPosterUrl && m.fallbackPosterUrl !== m.posterUrl ? ` data-fallback="${escapeHtml(m.fallbackPosterUrl)}"` : ""} alt="${escapeHtml(m.title || "Кино")}" loading="lazy" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:#0f131d;" />`
+              : "";
             return `
               <a href="${escapeHtml(buildPlayerUrl(m))}"
-                 style="display:grid;gap:6px;padding:14px;border-radius:14px;background:#151923;border:1px solid ${m.isAdult ? "rgba(244,63,94,0.35)" : "rgba(255,255,255,0.12)"};color:#f5f7fb;text-decoration:none;">
+                 style="display:grid;gap:8px;padding:12px;border-radius:14px;background:#151923;border:1px solid ${m.isAdult ? "rgba(244,63,94,0.35)" : "rgba(255,255,255,0.12)"};color:#f5f7fb;text-decoration:none;">
+                ${posterImg}
                 ${adultBadge}
                 <strong style="font-size:0.98rem;">${escapeHtml(m.title || "Нэргүй кино")}</strong>
                 <span style="color:#8f99ab;font-size:0.82rem;">${meta || "Гадаад холбоос"}</span>
@@ -107,6 +135,18 @@
           .join("")}
       </div>
     `;
+
+    section.querySelectorAll("img[data-fallback]").forEach((img) => {
+      img.addEventListener("error", () => {
+        const fb = img.dataset.fallback;
+        if (fb && !img.dataset.fbUsed && img.src !== fb) {
+          img.dataset.fbUsed = "1";
+          img.src = fb;
+        } else {
+          img.style.opacity = "0";
+        }
+      });
+    });
   }
 
   function wireExistingCards() {
