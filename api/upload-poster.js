@@ -5,6 +5,8 @@ export const config = {
 const MAX_POSTER_BYTES = 6 * 1024 * 1024;
 
 const ALLOWED_ORIGINS = new Set([
+  "https://mndrama.site",
+  "https://www.mndrama.site",
   "https://kinosan.vercel.app",
   "https://www.kinosan.vercel.app",
 ]);
@@ -17,7 +19,10 @@ function isAllowedOrigin(origin) {
     return (
       parsed.hostname === "localhost" ||
       parsed.hostname === "127.0.0.1" ||
-      (parsed.hostname.endsWith(".vercel.app") && parsed.hostname.includes("kinosan"))
+      parsed.hostname === "mndrama.site" ||
+      parsed.hostname.endsWith(".mndrama.site") ||
+      (parsed.hostname.endsWith(".vercel.app") &&
+        (parsed.hostname.includes("kinosan") || parsed.hostname.includes("mndrama")))
     );
   } catch {
     return false;
