@@ -385,6 +385,11 @@
     }
 
     const normalizeContact = c => String(c || "").replace(/\D/g, "");
+    const formatContactDisplay = c => {
+      const d = normalizeContact(c);
+      if (!d) return "+976";
+      return d.startsWith("976") ? `+${d}` : d;
+    };
 
     function loadSession() {
       const raw = safeReadJSON(SESSION_KEY, {});
@@ -431,6 +436,24 @@
       return Boolean(vid && ids.has(vid));
     };
     const canWatchMovie = movie => hasPass() || isMoviePurchased(movie);
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+    }
+
+    function openWatchPage(movie) {
+      const vid = getVideoId(movie);
+      const params = new URLSearchParams();
+      if (vid) params.set("id", vid);
+      if (movie?.title) params.set("title", movie.title);
+      if (isAdultMovie(movie)) params.set("adult", "1");
+      window.location.href = `watch.html?${params.toString()}`;
+    }
 
     function isAdultVerified() {
       try { return localStorage.getItem(ADULT_VERIFIED_KEY) === "1"; } catch { return false; }
@@ -501,6 +524,7 @@
           .map(v => v.trim())
           .filter(Boolean)
           .map(v => GENRE_MAP[v.toLowerCase()] || v)
+          .filter(v => v.toLowerCase() !== "бусад")
       )];
 
       if (isObj) {
@@ -543,12 +567,21 @@
       return /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) && !/^javascript:/i.test(raw);
     }
 
+    function withVersion(url, movie) {
+      const clean = String(url || "").trim();
+      if (!clean) return "";
+      const v = movie?.updated_at || movie?.id || "";
+      if (!v) return clean;
+      const sep = clean.includes("?") ? "&" : "?";
+      return `${clean}${sep}v=${encodeURIComponent(String(v))}`;
+    }
+
     function getPosterUrl(movie) {
       const vid = getVideoId(movie);
       const custom = String(movie?.custom_poster_url || "").trim();
       const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
-      if (custom && isSafeMediaUrl(custom)) return custom;
-      if (rawPoster && isSafeMediaUrl(rawPoster)) return rawPoster;
+      if (custom && isSafeMediaUrl(custom)) return withVersion(custom, movie);
+      if (rawPoster && isSafeMediaUrl(rawPoster)) return withVersion(rawPoster, movie);
       return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
     }
 
@@ -588,44 +621,14 @@
 
     function syncGenreSelect(genres) {
       const select = document.getElementById("genreSelect");
-      const current = select.value;
-      select.innerHTML = `<option value="all">Бүх төрөл</option>` + genres.map(g =>
-        `<option value="${escapeAttr(g)}">${escapeAttr(g)}</option>`
-      ).join("");
-      select.value = (current === "all" || genres.some(g => g.toLowerCase() === current.toLowerCase())) ? current : "all";
-    }
-
-    function formatContactDisplay(contact) {
-      if (!contact) return "";
-      const digits = String(contact).replace(/^\+976/, "").replace(/\D/g, "");
-      return String(contact).startsWith("+976") && digits.length === 8 ? `+976 ${digits.slice(0, 4)} ${digits.slice(4)}` : contact;
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg; el.hidden = false;
-      clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3000);
-    }
-
-    function openWatchPage(movie) {
-      const go = () => {
-        const videoId = getVideoId(movie);
-        if (!videoId) {
-          showToast("Киноны видео ID олдсонгүй.");
-          return;
-        }
-        const params = new URLSearchParams({
-          id: videoId,
-          title: movie.title || ""
-        });
-        window.location.href = `watch.html?${params.toString()}`;
-      };
-
-      if (isAdultMovie(movie)) {
-        requireAdultVerification(go);
-      } else {
-        go();
-      }
+      if (!select) return;
+      const prev = select.value || "all";
+      const options = [`<option value="all">Бүх төрөл</option>`].concat(
+        genres.map(g => `<option value="${escapeAttr(g)}">${escapeAttr(g)}</option>`)
+      );
+      select.innerHTML = options.join("");
+      const exists = [...select.options].some(o => o.value.toLowerCase() === prev.toLowerCase());
+      select.value = exists ? prev : "all";
     }
 
     function stopQpayPolling() {
