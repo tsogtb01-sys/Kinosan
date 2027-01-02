@@ -386,12 +386,20 @@
       return /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) && !/^javascript:/i.test(raw);
     }
 
+    function withPosterVersion(url, version) {
+      const clean = String(url || "").trim();
+      if (!clean || !version || clean.startsWith("data:")) return clean;
+      const sep = clean.includes("?") ? "&" : "?";
+      return `${clean}${sep}v=${encodeURIComponent(String(version))}`;
+    }
+
     function getPosterUrl(movie) {
       const vid = getVideoId(movie);
+      const version = movie?.updated_at || "";
       const custom = String(movie?.custom_poster_url || "").trim();
       const rawPoster = String(movie?.poster_url || movie?.posterUrl || movie?.poster || "").trim();
-      if (custom && isSafeMediaUrl(custom)) return custom;
-      if (rawPoster && isSafeMediaUrl(rawPoster)) return rawPoster;
+      if (custom && isSafeMediaUrl(custom)) return withPosterVersion(custom, version);
+      if (rawPoster && isSafeMediaUrl(rawPoster)) return withPosterVersion(rawPoster, version);
       return vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
     }
 
@@ -410,6 +418,7 @@
     }
 
     function attachPosterFallbacks(root) {
+      if (!root) return;
       root.querySelectorAll("img.poster-img").forEach(img => {
         if (img.dataset.fbBound) return;
         img.dataset.fbBound = "1";
