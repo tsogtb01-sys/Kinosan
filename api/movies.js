@@ -100,9 +100,33 @@ export default async function handler(req, res) {
     return map;
   };
 
+  const fetchSingleMeta = async (videoId) => {
+    if (!supabaseUrl || !serviceKey || !videoId) return null;
+    try {
+      const r = await fetch(
+        `${supabaseUrl}/rest/v1/movie_meta?bunny_video_id=eq.${encodeURIComponent(videoId)}&select=*`,
+        { headers: supabaseHeaders }
+      );
+      if (!r.ok) return null;
+      const rows = await r.json().catch(() => []);
+      return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    } catch {
+      return null;
+    }
+  };
+
   const upsertMeta = async (
     videoId,
-    { genres, poster_url, clear_poster, description, director, is_adult, is_series }
+    {
+      genres,
+      genresProvided,
+      poster_url,
+      clear_poster,
+      description,
+      director,
+      is_adult,
+      is_series,
+    }
   ) => {
     if (!supabaseUrl || !serviceKey || !videoId) {
       return { row: null, error: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY" };
@@ -111,7 +135,9 @@ export default async function handler(req, res) {
       bunny_video_id: videoId,
       updated_at: new Date().toISOString(),
     };
-    if (Array.isArray(genres)) payload.genres = genres;
+    if (genresProvided && Array.isArray(genres)) {
+      payload.genres = genres;
+    }
     if (poster_url) {
       payload.poster_url = poster_url;
     } else if (clear_poster) {
@@ -216,7 +242,11 @@ export default async function handler(req, res) {
       typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const title = String(body.title || "").trim();
     const existingVideoId = String(body.bunny_video_id || "").trim();
-    const rawGenres = normalizeGenres(body.genres || body.genre);
+
+    const hasGenresField =
+      Object.prototype.hasOwnProperty.call(body, "genres") ||
+      Object.prototype.hasOwnProperty.call(body, "genre");
+    const rawGenres = normalizeGenres(body.genres ?? body.genre);
     const isAdult =
       Boolean(body.is_adult || body.isAdult || body.adult) || rawGenres.includes("+18");
     const isSeries =
@@ -229,6 +259,8 @@ export default async function handler(req, res) {
         ...(isSeries ? ["Олон ангит"] : []),
       ]),
     ];
+    const genresProvided = hasGenresField && (genres.length > 0 || isAdult || isSeries);
+
     const requestedPosterUrl = sanitizeUrl(
       body.poster_url || body.posterUrl || body.custom_poster_url || ""
     );
@@ -237,9 +269,12 @@ export default async function handler(req, res) {
     const director = String(body.director || "").trim();
 
     if (existingVideoId) {
-      const checkRes = await fetch(`${bunnyBase}/${encodeURIComponent(existingVideoId)}`, {
-        headers: { AccessKey: apiKey },
-      });
+      const [checkRes, prevMeta] = await Promise.all([
+        fetch(`${bunnyBase}/${encodeURIComponent(existingVideoId)}`, {
+          headers: { AccessKey: apiKey },
+        }),
+        fetchSingleMeta(existingVideoId),
+      ]);
       let videoData = await checkRes.json().catch(() => ({}));
       if (!checkRes.ok) return res.status(checkRes.status).json(videoData);
 
@@ -254,8 +289,13 @@ export default async function handler(req, res) {
         }
       }
 
+      const effectiveGenres = genresProvided
+        ? genres
+        : normalizeGenres(prevMeta?.genres || []);
+
       const saved = await upsertMeta(existingVideoId, {
-        genres,
+        genres: effectiveGenres,
+        genresProvided: genresProvided || Boolean(prevMeta),
         poster_url: requestedPosterUrl,
         clear_poster: clearPoster,
         description,
@@ -263,17 +303,24 @@ export default async function handler(req, res) {
         is_adult: isAdult,
         is_series: isSeries,
       });
+
       const metaMap = new Map();
-      if (saved.row) metaMap.set(existingVideoId, saved.row);
+      if (saved.row) {
+        metaMap.set(existingVideoId, saved.row);
+      } else if (prevMeta) {
+        metaMap.set(existingVideoId, prevMeta);
+      }
+
       const mapped = mapVideo(
         videoData,
         metaMap,
         saved.error ? requestedPosterUrl : "",
-        genres,
+        effectiveGenres,
         director,
         isAdult,
         isSeries
       );
+      mapped.meta_saved = !saved.error;
       if (saved.error) mapped.meta_error = saved.error;
       return res.status(200).json(mapped);
     }
@@ -290,6 +337,7 @@ export default async function handler(req, res) {
 
     const saved = await upsertMeta(created.guid, {
       genres,
+      genresProvided: true,
       poster_url: requestedPosterUrl,
       clear_poster: clearPoster,
       description,
@@ -297,8 +345,10 @@ export default async function handler(req, res) {
       is_adult: isAdult,
       is_series: isSeries,
     });
+
     const metaMap = new Map();
     if (saved.row) metaMap.set(created.guid, saved.row);
+
     const mapped = mapVideo(
       created,
       metaMap,
@@ -308,6 +358,7 @@ export default async function handler(req, res) {
       isAdult,
       isSeries
     );
+    mapped.meta_saved = !saved.error;
     if (saved.error) mapped.meta_error = saved.error;
     return res.status(201).json(mapped);
   }
