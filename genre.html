@@ -596,13 +596,29 @@
 
     function posterHtml(movie, genre) {
       const gradient = GRADIENTS[genre] || GRADIENTS.Drama;
-      const src = getPosterUrl(movie);
+      const vid = getVideoId(movie);
+      const src = getPosterUrl(movie) || (vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "");
       if (!src) return "";
-      const fallback = getVideoId(movie) ? `/api/thumbnail?id=${encodeURIComponent(getVideoId(movie))}` : "";
-      const onerr = fallback && fallback !== src
-        ? `if(!this.dataset.fb){this.dataset.fb='1';this.src='${escapeHtml(fallback)}';}else{this.remove();}`
-        : `this.remove();`;
-      return `<img class="poster-img" src="${escapeHtml(src)}" alt="${escapeHtml(movie.title)}" loading="lazy" style="background:${gradient}" onerror="${onerr}" />`;
+      const fallback = vid ? `/api/thumbnail?id=${encodeURIComponent(vid)}` : "";
+      const fbAttr = fallback && fallback !== src ? ` data-fallback="${escapeHtml(fallback)}"` : "";
+      return `<img class="poster-img" src="${escapeHtml(src)}"${fbAttr} alt="${escapeHtml(movie.title)}" loading="lazy" style="background:${gradient}" />`;
+    }
+
+    function attachPosterFallbacks(root) {
+      if (!root) return;
+      root.querySelectorAll("img.poster-img").forEach(img => {
+        if (img.dataset.fbBound) return;
+        img.dataset.fbBound = "1";
+        img.addEventListener("error", () => {
+          const fb = img.dataset.fallback;
+          if (fb && !img.dataset.fbUsed && img.currentSrc !== fb && img.src !== fb) {
+            img.dataset.fbUsed = "1";
+            img.src = fb;
+          } else {
+            img.style.opacity = "0";
+          }
+        });
+      });
     }
 
     function formatContactDisplay(contact) {
@@ -791,6 +807,7 @@
         const g = isAdultMovie(m) ? ADULT_GENRE_LABEL : (normalizeGenres(m)[0] || "Drama");
         return `<div class="tile" style="background:${GRADIENTS[g] || GRADIENTS.Drama}">${posterHtml(m, g)}<span>${escapeHtml(g)}</span><strong>${escapeHtml(m.title)}</strong></div>`;
       }).join("");
+      attachPosterFallbacks(collage);
     }
 
     function renderGenreRows() {
@@ -868,8 +885,10 @@
         `;
       }).join("");
 
+      const rowsEl = document.getElementById("genreRows");
       document.getElementById("countText").textContent = `Нийт ${totalShown} кино олдлоо.`;
-      document.getElementById("genreRows").innerHTML = html || `<p style="color:var(--muted);">Кино олдсонгүй.</p>`;
+      rowsEl.innerHTML = html || `<p style="color:var(--muted);">Кино олдсонгүй.</p>`;
+      attachPosterFallbacks(rowsEl);
     }
 
     function render() {
