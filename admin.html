@@ -174,7 +174,7 @@
       <div class="panel-head">
         <div>
           <h2>Орлого / Зарлага / Ашгийн график</h2>
-          <p style="color:var(--muted);font-size:0.86rem;">Verify.mn-ий орж ирсэн төлбөр бүрээс 1% автоматаар зарлагад бүртгэгдэнэ. Устгах боломжгүй.</p>
+          <p style="color:var(--muted);font-size:0.86rem;">Verify.mn-ий орж ирсэн төлбөр бүрээс 1% автоматаар зарлагад бүртгэгдэнэ. Сар бүрийн 1-нд тухайн сарын дүн автоматаар 0-ээс эхэлнэ.</p>
         </div>
         <div class="filter-row">
           <select id="financeYearFilter" aria-label="Он шүүх">
@@ -328,6 +328,7 @@
 
     const ADMINS_API = "/api/admins";
     const ADMIN_USERS_API = "/api/admin-users";
+    const ADMIN_FINANCE_API = "/api/admin-finance";
     const ADMIN_AUTH_KEY = "kinosan_admin_auth_v1";
     const USERS_KEY = "kinosan_users_v1";
     const SESSION_KEY = "kinosan_member_v1";
@@ -396,6 +397,8 @@
     let cachedMovies = [];
     let cachedAdmins = [];
     let cachedUsers = [];
+    let cachedServerInvoices = [];
+    let financeFilterInitialized = false;
 
     const readJSON = (k, f) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; } };
     const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
@@ -449,6 +452,16 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
 
+    function toMonthKey(rawDate) {
+      if (!rawDate) return currentMonthKey(0);
+      const str = String(rawDate).trim();
+      const match = str.match(/^(\d{4}-\d{2})/);
+      if (match) return match[1];
+      const dt = new Date(str);
+      if (Number.isNaN(dt.getTime())) return currentMonthKey(0);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+    }
+
     function recordFinanceAuto(type, note, amount, opts = {}) {
       const num = Number(amount || 0);
       if (!num) return null;
@@ -500,7 +513,7 @@
       const normalized = items.map(i => {
         const isMoviePurchase = i.type === "movie_purchase";
         const type = isMoviePurchase ? "income" : i.type;
-        const month = i.month || (i.createdAt ? String(i.createdAt).slice(0, 7) : currentMonthKey(0));
+        const month = i.month || (i.createdAt ? toMonthKey(i.createdAt) : currentMonthKey(0));
         const note = i.note || (isMoviePurchase ? `${i.userContact || ""} кино: ${i.movieTitle || ""}`.trim() : "");
         const txId = i.txId || i.id || `legacy_${month}_${note}_${i.amount}`;
         return { ...i, type, month, note, txId };
@@ -539,12 +552,102 @@
       return toAdd.length ? [...toAdd, ...normalized] : normalized;
     }
 
+    async function loadServerFinanceInvoices() {
+      const auth = getAdminAuth();
+      const headers = {};
+      if (auth?.token) headers.Authorization = `Bearer ${auth.token}`;
+      const res = await fetch(ADMIN_FINANCE_API, { headers, cache: "no-store" });
+      if (!res.ok) return [];
+      const data = await res.json().catch(() => ({}));
+      return Array.isArray(data?.invoices) ? data.invoices : (Array.isArray(data) ? data : []);
+    }
+
+    function buildCombinedLedger(localItems, serverInvoices) {
+      const seenKeys = new Set();
+      const merged = [];
+
+      const pushUnique = (entry) => {
+        const key = entry.dedupKey || entry.txId || entry.id;
+        if (key && seenKeys.has(key)) return;
+        if (key) seenKeys.add(key);
+        merged.push(entry);
+      };
+
+      for (const inv of (Array.isArray(serverInvoices) ? serverInvoices : [])) {
+        const status = String(inv?.status || "").toUpperCase();
+        const amount = Math.floor(Number(inv?.amount || 0));
+        if (status !== "PAID" || amount <= 0) continue;
+
+        const invoiceId = String(inv.invoice_id || inv.id || "");
+        const dateRef = inv.paid_at || inv.granted_at || inv.created_at || currentMonthKey(0);
+        const month = toMonthKey(dateRef);
+        const contact = inv.contact || "";
+        const kind = inv.kind || "item";
+        const targetId = inv.target_id || "";
+        const note = `QPay (${kind}: ${targetId}${contact ? ` · ${contact}` : ""}) [${invoiceId}]`;
+
+        pushUnique({
+          id: `qpay_${invoiceId}`,
+          txId: invoiceId,
+          dedupKey: `qpay_paid_${invoiceId}`,
+          type: "income",
+          month,
+          note,
+          amount,
+          auto: true,
+          source: "qpay_invoices",
+        });
+
+        const fee = Math.round(amount * VERIFY_FEE_RATE);
+        if (fee > 0) {
+          pushUnique({
+            id: `qpay_fee_${invoiceId}`,
+            txId: `fee_${invoiceId}`,
+            dedupKey: `qpay_fee_${invoiceId}`,
+            type: "expense",
+            month,
+            note: `verify.mn 1% шимтгэл (${note})`,
+            amount: fee,
+            auto: true,
+            source: "verify.mn",
+          });
+        }
+      }
+
+      for (const item of (Array.isArray(localItems) ? localItems : [])) {
+        pushUnique(item);
+      }
+
+      return merged;
+    }
+
+    function initDefaultFinanceFilter(items) {
+      if (financeFilterInitialized) return;
+      const yearSel = document.getElementById("financeYearFilter");
+      const monthSel = document.getElementById("financeMonthFilter");
+      const now = new Date();
+      const curYear = String(now.getFullYear());
+      const curMonth = String(now.getMonth() + 1).padStart(2, "0");
+
+      const years = [...new Set([
+        curYear,
+        ...items.map(i => String(i.month || "").slice(0, 4)).filter(y => /^\d{4}$/.test(y)),
+      ])].sort().reverse();
+
+      yearSel.innerHTML = `<option value="all">Бүх он</option>` + years.map(y => `<option value="${y}">${y} он</option>`).join("");
+      yearSel.value = curYear;
+      monthSel.value = curMonth;
+      financeFilterInitialized = true;
+    }
+
     const getAdminAuth = () => readJSON(ADMIN_AUTH_KEY, null);
     const setAdminAuth = auth => saveJSON(ADMIN_AUTH_KEY, auth);
     const clearAdminAuth = () => {
       localStorage.removeItem(ADMIN_AUTH_KEY);
       cachedAdmins = [];
       cachedUsers = [];
+      cachedServerInvoices = [];
+      financeFilterInitialized = false;
     };
 
     async function adminApiRequest(query = "", options = {}) {
@@ -738,8 +841,8 @@
     }
     const getVideoBlob = async id => { const db = await openMediaDB(); return new Promise((r, j) => { const tx = db.transaction(STORE_NAME, "readonly"); const req = tx.objectStore(STORE_NAME).get(id); req.onsuccess = () => r(req.result || null); req.onerror = () => j(req.error); }); };
 
-    function renderFinanceAndChart() {
-      const items = syncExistingVerifyFees();
+    function paintFinanceView(items) {
+      initDefaultFinanceFilter(items);
       const yearSel = document.getElementById("financeYearFilter");
       const monthSel = document.getElementById("financeMonthFilter");
 
@@ -803,6 +906,28 @@
         ? filtered.map(item => `<tr><td><span class="badge ${item.type}">${item.type === "income" ? "Орлого" : "Зарлага"}</span></td><td>${escAttr(item.month)}</td><td>${escAttr(item.note)}</td><td><strong>${item.type === "income" ? "+" : "-"}${fmtMnt(item.amount)}</strong></td></tr>`).join("")
         : `<tr><td colspan="4" style="color:var(--muted);">Сонгосон шүүлтүүрт гүйлгээ алга.</td></tr>`;
     }
+
+    async function renderFinanceAndChart() {
+      const localItems = syncExistingVerifyFees();
+      paintFinanceView(buildCombinedLedger(localItems, cachedServerInvoices));
+      try {
+        const serverInvoices = await loadServerFinanceInvoices();
+        cachedServerInvoices = serverInvoices;
+        paintFinanceView(buildCombinedLedger(localItems, serverInvoices));
+      } catch (err) {
+        console.warn("admin-finance fallback to local:", err);
+      }
+    }
+
+    let lastObservedMonth = currentMonthKey(0);
+    setInterval(() => {
+      const nowMonth = currentMonthKey(0);
+      if (nowMonth !== lastObservedMonth && isAdminAuthed()) {
+        lastObservedMonth = nowMonth;
+        financeFilterInitialized = false;
+        renderFinanceAndChart();
+      }
+    }, 60 * 1000);
 
     document.getElementById("financeYearFilter").addEventListener("change", renderFinanceAndChart);
     document.getElementById("financeMonthFilter").addEventListener("change", renderFinanceAndChart);
