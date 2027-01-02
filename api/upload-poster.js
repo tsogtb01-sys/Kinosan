@@ -46,8 +46,15 @@ export default async function handler(req, res) {
   }
 
   try {
-    const body =
-      typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
+    let body = req.body || {};
+    if (typeof req.body === "string") {
+      try {
+        body = JSON.parse(req.body || "{}");
+      } catch {
+        return res.status(400).json({ error: "JSON body буруу байна." });
+      }
+    }
+
     const rawId = body.bunny_video_id || body.videoId || "poster";
     const dataUrl = String(body.dataUrl || body.base64Data || body.image || "").trim();
     const fileName = String(body.fileName || "");
@@ -80,7 +87,8 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Зургийн өгөгдөл хоосон эсвэл буруу байна." });
     }
 
-    const filePath = `${cleanId}-${Date.now()}.${ext}`;
+    const timestamp = Date.now();
+    const filePath = `${cleanId}-${timestamp}.${ext}`;
 
     const uploadRes = await fetch(
       `${supabaseUrl}/storage/v1/object/posters/${encodeURIComponent(filePath)}`,
@@ -109,6 +117,7 @@ export default async function handler(req, res) {
       poster_url: publicUrl,
       custom_poster_url: publicUrl,
       posterPath: `/posters/${filePath}`,
+      updated_at: timestamp,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || "Upload failed" });
