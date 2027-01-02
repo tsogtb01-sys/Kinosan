@@ -291,6 +291,7 @@
     let pendingAdultAction = null;
     let entitlementChecked = false;
     let serverHasAccess = false;
+    let currentMovie = null;
 
     function loadSession() {
       const raw = readJSON(SESSION_KEY, {});
@@ -509,6 +510,7 @@
     }
 
     function renderMovie(movie) {
+      currentMovie = movie;
       const vid = getVideoId(movie);
       const views = getViews(movie);
       const price = getPrice(movie);
@@ -659,7 +661,7 @@
       }
     });
 
-    let currentMovie = findMovie(readJSON(MOVIES_KEY, []));
+    currentMovie = findMovie(readJSON(MOVIES_KEY, []));
     renderMovie(currentMovie);
 
     document.getElementById("qpayCloseBtn").addEventListener("click", closeQpayModal);
