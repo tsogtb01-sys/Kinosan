@@ -1,3 +1,5 @@
+import { saveInvoiceMeta } from "../lib/qpay-store.js";
+
 const PLAN_PRICES = {
   "7d": { amount: 9500, label: "MNKINO 7 хоног" },
   "1m": { amount: 19500, label: "MNKINO 1 сар" },
@@ -61,6 +63,8 @@ export default async function handler(req, res) {
     let amount = 0;
     let description = "MNKINO";
     let normalizedType = type;
+    let targetId = "";
+    let cleanEpisodeNumber = null;
 
     if (type === "plan") {
       const plan = PLAN_PRICES[planId];
@@ -68,6 +72,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "Багц буруу байна." });
       }
       amount = plan.amount;
+      targetId = String(planId);
       description = `${plan.label} (${cleanContact})`;
     } else if (type === "movie" || type === "series") {
       const contentId = sanitizeText(type === "series" ? (seriesId || movieId) : movieId, 64);
@@ -85,12 +90,13 @@ export default async function handler(req, res) {
       }
 
       amount = validatedPrice;
+      targetId = contentId;
       const titlePart = sanitizeText(movieTitle, 50) || (type === "series" ? "Олон ангит" : "Кино");
       const epNum = Number(episodeNumber);
-      const epPart =
-        type === "series" && Number.isInteger(epNum) && epNum > 0
-          ? ` ${epNum}-р анги`
-          : "";
+      if (type === "series" && Number.isInteger(epNum) && epNum > 0) {
+        cleanEpisodeNumber = epNum;
+      }
+      const epPart = cleanEpisodeNumber ? ` ${cleanEpisodeNumber}-р анги` : "";
       const prefix = type === "series" ? "MNKINO цуврал" : "MNKINO кино";
       description = `${prefix} #${contentId.slice(0, 16)} ${titlePart}${epPart}`.trim();
     } else {
@@ -126,9 +132,21 @@ export default async function handler(req, res) {
       });
     }
 
+    // Supabase qpay_invoices хүснэгтэд нэхэмжлэхийн мета мэдээллийг хадгалах
+    await saveInvoiceMeta(invoiceId, {
+      orderId,
+      contact: cleanContact,
+      type: normalizedType,
+      targetId,
+      episodeNumber: cleanEpisodeNumber,
+      amount,
+      status: "PENDING",
+    });
+
     return res.status(200).json({
       orderId,
       type: normalizedType,
+      targetId,
       amount,
       invoiceId,
       qrImage: data.qrImage || data.qr_image || "",
