@@ -1,5 +1,5 @@
 export const config = {
-  api: { bodyParser: { sizeLimit: "6mb" } },
+  api: { bodyParser: { sizeLimit: "10mb" } },
 };
 
 const ALLOWED_ORIGINS = new Set([
@@ -57,30 +57,30 @@ export default async function handler(req, res) {
     }
 
     const cleanId = String(rawId).replace(/[^a-zA-Z0-9_-]/g, "") || "poster";
-    const match = dataUrl.match(/^data:(image\/(png|jpeg|jpg|webp));base64,(.+)$/);
+    const match = dataUrl.match(/^data:(image\/(png|jpeg|jpg|webp));base64,(.+)$/i);
 
     let mimeType = "image/jpeg";
     let ext = "jpg";
     let base64Payload = "";
 
     if (match) {
-      mimeType = match[1];
-      ext = match[2] === "jpeg" ? "jpg" : match[2];
+      mimeType = match[1].toLowerCase() === "image/jpg" ? "image/jpeg" : match[1].toLowerCase();
+      ext = match[2].toLowerCase() === "jpeg" ? "jpg" : match[2].toLowerCase();
       base64Payload = match[3];
     } else {
       const extMatch = fileName.toLowerCase().match(/\.(png|jpe?g|webp)$/);
       ext = extMatch ? (extMatch[1] === "jpeg" ? "jpg" : extMatch[1]) : "jpg";
       mimeType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-      base64Payload = dataUrl.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "");
+      base64Payload = dataUrl.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/i, "");
     }
 
+    base64Payload = base64Payload.replace(/\s+/g, "");
     const buffer = Buffer.from(base64Payload, "base64");
     if (!buffer.length) {
       return res.status(400).json({ error: "Зургийн өгөгдөл хоосон эсвэл буруу байна." });
     }
 
-    const stamp = Date.now();
-    const filePath = `${cleanId}-${stamp}.${ext}`;
+    const filePath = `${cleanId}-${Date.now()}.${ext}`;
 
     const uploadRes = await fetch(
       `${supabaseUrl}/storage/v1/object/posters/${encodeURIComponent(filePath)}`,
@@ -102,11 +102,12 @@ export default async function handler(req, res) {
       return res.status(uploadRes.status).json({ error: errText });
     }
 
-    const publicUrl = `${supabaseUrl}/storage/v1/object/public/posters/${filePath}`;
+    const publicUrl = `${supabaseUrl}/storage/v1/object/public/posters/${encodeURIComponent(filePath)}`;
     return res.status(200).json({
       ok: true,
       videoId: cleanId,
       poster_url: publicUrl,
+      custom_poster_url: publicUrl,
       posterPath: `/posters/${filePath}`,
     });
   } catch (err) {
