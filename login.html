@@ -288,6 +288,9 @@
     const readJSON = (k, f) => {
       try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; }
     };
+    const writeJSON = (k, v) => {
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+    };
     const normalizePhone = raw => {
       const digits = String(raw || "").replace(/\D/g, "");
       if (digits.startsWith("976") && digits.length === 11) return `+${digits}`;
@@ -457,10 +460,26 @@
         return;
       }
 
-      const user = { name, contact, pin: String(pinDigits), verified: true, expiresAt: 0, permanent: false };
+      const now = new Date().toISOString();
+      const user = {
+        name,
+        contact,
+        pin: String(pinDigits),
+        verified: true,
+        expiresAt: 0,
+        permanent: false,
+        purchasedIds: [],
+        updatedAt: now
+      };
       users.push(user);
-      localStorage.setItem(USERS_KEY, JSON.stringify(users));
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ contact, name, expiresAt: 0, permanent: false }));
+      writeJSON(USERS_KEY, users);
+      writeJSON(SESSION_KEY, {
+        contact,
+        name,
+        expiresAt: 0,
+        permanent: false,
+        purchasedIds: []
+      });
       showToast(`Бүртгэл амжилттай! Тавтай морил, ${name}.`);
       setTimeout(() => { window.location.href = "index.html"; }, 450);
     });
@@ -468,7 +487,9 @@
     document.getElementById("loginSubmitBtn").addEventListener("click", () => {
       const err = document.getElementById("loginError");
       const contact = normalizePhone(`+976${phoneDigits}`);
-      const user = readJSON(USERS_KEY, []).find(u => normalizePhone(u.contact) === contact);
+      const users = readJSON(USERS_KEY, []);
+      const idx = users.findIndex(u => normalizePhone(u.contact) === contact);
+      const user = idx >= 0 ? users[idx] : null;
       if (!user) { err.textContent = "Хэрэглэгч олдсонгүй."; return; }
       if (!user.pin || String(user.pin) !== String(loginPinDigits)) {
         err.textContent = !user.pin
@@ -476,12 +497,28 @@
           : "PIN код буруу байна.";
         return;
       }
-      localStorage.setItem(SESSION_KEY, JSON.stringify({
+
+      const prevSession = readJSON(SESSION_KEY, {});
+      const sameSession = normalizePhone(prevSession.contact) === contact;
+      const purchasedIds = [
+        ...new Set([
+          ...(Array.isArray(user.purchasedIds) ? user.purchasedIds : []),
+          ...(sameSession && Array.isArray(prevSession.purchasedIds) ? prevSession.purchasedIds : [])
+        ].map(String).filter(Boolean))
+      ];
+      const expiresAt = Math.max(Number(user.expiresAt || 0), sameSession ? Number(prevSession.expiresAt || 0) : 0);
+      const permanent = Boolean(user.permanent || (sameSession && prevSession.permanent));
+      const updatedAt = new Date().toISOString();
+
+      users[idx] = { ...user, purchasedIds, expiresAt, permanent, updatedAt };
+      writeJSON(USERS_KEY, users);
+      writeJSON(SESSION_KEY, {
         contact: normalizePhone(user.contact),
-        name: user.name,
-        expiresAt: user.expiresAt || 0,
-        permanent: Boolean(user.permanent)
-      }));
+        name: user.name || null,
+        expiresAt,
+        permanent,
+        purchasedIds
+      });
       showToast(`Тавтай морил, ${user.name || contact}!`);
       setTimeout(() => { window.location.href = "index.html"; }, 450);
     });
