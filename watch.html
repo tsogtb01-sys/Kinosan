@@ -275,6 +275,7 @@
     const BUNNY_LIBRARY_ID = "857768";
     const MOVIES_API = "/api/movies";
     const ENTITLEMENTS_API = "/api/entitlements";
+    const VIEWS_API = "/api/views";
     const SESSION_KEY = "kinosan_member_v1";
     const USERS_KEY = "kinosan_users_v1";
     const MOVIES_KEY = "kinosan_shared_movies_v1";
@@ -292,6 +293,7 @@
     let entitlementChecked = false;
     let serverHasAccess = false;
     let currentMovie = null;
+    let viewTrackedForKey = "";
 
     function loadSession() {
       const raw = readJSON(SESSION_KEY, {});
@@ -325,6 +327,75 @@
       return Number.isFinite(n) && n > 0 ? n : DEFAULT_MOVIE_PRICE;
     };
     const canWatch = () => Boolean(session.contact) && (entitlementChecked ? serverHasAccess : false);
+
+    function renderViewsUI(views) {
+      const safeViews = Math.max(0, Math.floor(Number(views) || 0));
+      document.getElementById("detailViewsBadge").textContent = `👁 ${safeViews.toLocaleString("mn-MN")} үзэлт`;
+      document.getElementById("infoViews").textContent = `${safeViews.toLocaleString("mn-MN")} хүн`;
+    }
+
+    function syncCachedMovieViews(movie, newViews) {
+      if (!movie) return;
+      movie.views = newViews;
+      movie.view_count = newViews;
+      const vid = getVideoId(movie);
+      const list = readJSON(MOVIES_KEY, []);
+      if (Array.isArray(list) && list.length) {
+        const updated = list.map(item => {
+          const sameId = vid && getVideoId(item) === vid;
+          const sameTitle = !vid && movie.title && item.title === movie.title;
+          if (sameId || sameTitle) {
+            return { ...item, views: newViews, view_count: newViews };
+          }
+          return item;
+        });
+        saveJSON(MOVIES_KEY, updated);
+      }
+    }
+
+    async function trackMovieViewOnce(movie) {
+      if (!movie || !canWatch()) return;
+      if (isAdultMovie(movie) && !isAdultVerified()) return;
+
+      const vid = getVideoId(movie);
+      const keySuffix = vid || movie.title || "";
+      if (!keySuffix) return;
+
+      const sessionKey = `mndrama_viewed_${keySuffix}`;
+      if (viewTrackedForKey === sessionKey) return;
+      try {
+        if (sessionStorage.getItem(sessionKey) === "1") {
+          viewTrackedForKey = sessionKey;
+          return;
+        }
+      } catch {}
+
+      viewTrackedForKey = sessionKey;
+      try { sessionStorage.setItem(sessionKey, "1"); } catch {}
+
+      const baseViews = getViews(movie);
+      const optimisticViews = baseViews + 1;
+      syncCachedMovieViews(movie, optimisticViews);
+      renderViewsUI(optimisticViews);
+
+      try {
+        const res = await fetch(VIEWS_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            movieId: vid || movie.id || "",
+            title: movie.title || "",
+            baseViews
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && typeof data.views === "number" && Number.isFinite(data.views)) {
+          const finalViews = Math.max(optimisticViews, Math.floor(data.views));
+          syncCachedMovieViews(movie, finalViews);
+          renderViewsUI(finalViews);
+        }
+      } catch {}
+    }
 
     function isAdultMovie(m) {
       if (!m) return false;
@@ -522,7 +593,7 @@
       document.title = `MNKINO — ${movie.title || "Үзэх"}`;
       document.getElementById("detailAdultBadge").hidden = !adult;
       document.getElementById("detailTitle").textContent = movie.title || "Кино";
-      document.getElementById("detailViewsBadge").textContent = `👁 ${views.toLocaleString("mn-MN")} үзэлт`;
+      renderViewsUI(views);
       document.getElementById("detailYear").textContent = movie.year || "";
       document.getElementById("detailDuration").textContent = movie.duration || "—";
       document.getElementById("detailGenres").textContent = genres;
@@ -530,7 +601,6 @@
 
       document.getElementById("infoYear").textContent = movie.year || "—";
       document.getElementById("infoDuration").textContent = movie.duration || "—";
-      document.getElementById("infoViews").textContent = `${views.toLocaleString("mn-MN")} хүн`;
       document.getElementById("infoDirector").textContent = movie.director || "—";
       document.getElementById("infoGenres").textContent = genres;
 
@@ -588,6 +658,8 @@
         video.playsInline = true;
         frame.prepend(video);
       }
+
+      trackMovieViewOnce(movie);
     }
 
     async function startMovieQpayPurchase() {
@@ -680,6 +752,7 @@
           }, { exitToHomeOnCancel: true });
           return;
         }
+        await trackMovieViewOnce(currentMovie);
         document.getElementById("playerSection").scrollIntoView({ behavior: "smooth" });
         return;
       }
