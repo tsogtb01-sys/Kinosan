@@ -905,11 +905,14 @@
         body: JSON.stringify(payload),
       });
       if (res.status === 401) sessionStorage.removeItem(ADMIN_API_KEY_STORAGE);
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || `POST /api/movies -> ${res.status}`);
+        throw new Error(data.error || `POST /api/movies -> ${res.status}`);
       }
-      return res.json();
+      if (data.meta_error || data.meta_saved === false) {
+        throw new Error(`Supabase metadata хадгалагдсангүй: ${data.meta_error || "unknown"}`);
+      }
+      return data;
     }
 
     async function apiRemoveMovie(id) {
@@ -1065,7 +1068,7 @@
           file_name: videoFile?.name || "",
         };
 
-        await apiInsertMovie(payload);
+        const saved = await apiInsertMovie(payload);
         if (MOVIE_UPLOAD_COST_MNT > 0) {
           recordFinanceAuto("expense", `Кино: ${payload.title}`, MOVIE_UPLOAD_COST_MNT, { applyVerifyFee: false });
         }
@@ -1079,7 +1082,7 @@
         posterPreviewUrl = "";
         await renderMovies();
         renderFinanceAndChart();
-        showToast("Кино нэмэгдлээ.");
+        showToast(saved?.bunny_video_id ? "Кино болон metadata хадгалагдлаа." : "Кино нэмэгдлээ.");
       } catch (err) {
         console.error(err);
         showToast(err.message || "Кино нэмэхэд алдаа гарлаа.");
