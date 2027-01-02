@@ -844,7 +844,7 @@
       const res = await fetch(UPLOAD_POSTER_API, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
-        body: JSON.stringify({ bunny_video_id: bunnyVideoId || "poster", dataUrl }),
+        body: JSON.stringify({ bunny_video_id: bunnyVideoId || "poster", dataUrl, fileName: file.name || "" }),
       });
       if (res.status === 401) { sessionStorage.removeItem(ADMIN_API_KEY_STORAGE); throw new Error("ADMIN_API_KEY буруу байна."); }
       const data = await res.json().catch(() => ({}));
