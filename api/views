@@ -1,20 +1,80 @@
 import { createClient } from "@supabase/supabase-js";
 
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY
-);
-
 export default async function handler(req, res) {
-  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
 
-  const movieId = String(req.body?.movieId || "").trim();
-  if (!movieId) return res.status(400).json({ error: "movieId required" });
+  const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) {
+    return res.status(500).json({ error: "Missing Supabase credentials" });
+  }
+
+  const body =
+    typeof req.body === "string"
+      ? (() => {
+          try {
+            return JSON.parse(req.body || "{}");
+          } catch {
+            return {};
+          }
+        })()
+      : req.body || {};
+
+  const movieId = String(body.movieId || body.bunny_video_id || "").trim();
+  if (!movieId) {
+    return res.status(400).json({ error: "movieId required" });
+  }
+
+  const rawBase = Number(body.baseViews);
+  const baseViews = Number.isFinite(rawBase) && rawBase >= 0 ? Math.floor(rawBase) : 0;
+
+  res.setHeader("Cache-Control", "no-store");
+
+  const supabase = createClient(supabaseUrl, serviceKey);
 
   const { data, error } = await supabase.rpc("increment_movie_views", {
     p_movie_id: movieId,
   });
 
-  if (error) return res.status(500).json({ error: error.message });
-  return res.status(200).json({ ok: true, views: Number(data) || 0 });
+  if (error) {
+    return res.status(500).json({ error: error.message });
+  }
+
+  let views = Number(data) || 0;
+
+  // Хэрэв movie_meta дээр мөр байгаагүй бол суурь тооноос +1 болгож үүсгэнэ
+  if (views === 0) {
+    const { data: existing } = await supabase
+      .from("movie_meta")
+      .select("views")
+      .eq("bunny_video_id", movieId)
+      .maybeSingle();
+
+    const nextViews = existing
+      ? Math.max(Number(existing.views) || 0, baseViews) + 1
+      : baseViews + 1;
+
+    const { data: upserted, error: upsertErr } = await supabase
+      .from("movie_meta")
+      .upsert(
+        {
+          bunny_video_id: movieId,
+          views: nextViews,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "bunny_video_id" }
+      )
+      .select("views")
+      .single();
+
+    if (!upsertErr && upserted) {
+      views = Number(upserted.views) || nextViews;
+    } else {
+      views = nextViews;
+    }
+  }
+
+  return res.status(200).json({ ok: true, views });
 }
