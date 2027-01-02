@@ -109,7 +109,7 @@
             <h1 id="movieTitle">Кино сонгоно уу</h1>
             <span id="movieAdultBadge" class="adult-badge" hidden>+18</span>
           </div>
-          <p id="movieMeta" class="meta">Гадаад сангийн холбоосоор тоглуулна.</p>
+          <p id="movieMeta" class="meta">Bunny Stream болон сангийн урсгалаар тоглуулна.</p>
         </div>
         <span id="playerStatus" class="status"></span>
       </div>
@@ -169,6 +169,10 @@
       }
     }
 
+    function getVideoId(item) {
+      return String(item?.bunny_video_id || item?.video_id || item?.id || "").trim();
+    }
+
     function isAdultMovie(item) {
       if (!item) return false;
       if (Boolean(item.is_adult || item.isAdult || item.adult)) return true;
@@ -192,16 +196,27 @@
       document.getElementById("adultGateBackdrop").hidden = false;
     }
 
+    function resolveStreamUrl(item, directUrl) {
+      if (directUrl && isSafeHttpUrl(directUrl)) return directUrl.trim();
+      const rawUrl = String(item?.videoUrl || item?.video_url || item?.stream_url || "").trim();
+      if (rawUrl && isSafeHttpUrl(rawUrl)) return rawUrl;
+      const vid = getVideoId(item);
+      return vid ? `/api/stream?id=${encodeURIComponent(vid)}` : "";
+    }
+
     function readMovies() {
       try {
         const raw = JSON.parse(localStorage.getItem(MOVIES_KEY) || "[]");
         if (!Array.isArray(raw)) return [];
-        return raw.map((item, idx) => ({
-          ...item,
-          id: item && item.id != null ? String(item.id) : String(idx),
-          videoUrl: isSafeHttpUrl(item && item.videoUrl) ? item.videoUrl.trim() : "",
-          isAdult: isAdultMovie(item)
-        }));
+        return raw.map((item, idx) => {
+          const vid = getVideoId(item) || String(idx);
+          return {
+            ...item,
+            id: vid,
+            videoUrl: resolveStreamUrl(item, ""),
+            isAdult: isAdultMovie(item)
+          };
+        });
       } catch {
         return [];
       }
@@ -223,7 +238,7 @@
       titleEl.textContent = label || "Кино";
       adultBadgeEl.hidden = !isAdult;
 
-      if (!isSafeHttpUrl(url)) {
+      if (!url || !isSafeHttpUrl(url)) {
         statusEl.textContent = "Буруу эсвэл аюулгүй бус холбоос байна.";
         return;
       }
@@ -254,7 +269,7 @@
     }
 
     video.addEventListener("error", () => {
-      statusEl.textContent = "Видео тоглосонгүй — R2 Public URL эсвэл CORS тохиргоогоо шалгана уу.";
+      statusEl.textContent = "Видео тоглосонгүй — Bunny Stream тохиргоо эсвэл урсгалын холбоосоо шалгана уу.";
     });
 
     function renderPlaylist(movies, activeId) {
@@ -266,7 +281,7 @@
         const parts = [m.isAdult ? ADULT_GENRE_LABEL : null, m.genre, m.duration, m.director]
           .filter(Boolean)
           .filter((v, i, arr) => arr.indexOf(v) === i);
-        const sub = parts.map(escapeHtml).join(" · ") || "URL";
+        const sub = parts.map(escapeHtml).join(" · ") || "Stream";
         const activeClass = activeId && String(m.id) === String(activeId) ? "active" : "";
         const badge = m.isAdult ? `<span class="adult-badge">${ADULT_GENRE_LABEL}</span>` : "";
         return `
@@ -330,15 +345,4 @@
       const m = movies.find((item) => String(item.id) === String(btn.dataset.id));
       if (!m) return;
       const nextUrl = new URL(location.href);
-      nextUrl.searchParams.delete("url");
-      nextUrl.searchParams.delete("title");
-      nextUrl.searchParams.delete("adult");
-      nextUrl.searchParams.set("id", String(m.id));
-      history.replaceState(null, "", nextUrl.toString());
-      metaEl.textContent = [m.genre, m.duration, m.director, m.year].filter(Boolean).join(" · ");
-      renderPlaylist(movies, m.id);
-      loadSource(m.videoUrl, m.title, m.isAdult);
-    });
-  </script>
-</body>
-</html>
+      nextUrl.searchParams
