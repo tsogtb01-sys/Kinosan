@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MNKINO — Нэвтрэх</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='28'%3EMK%3C/text%3E%3C/svg%3E" />
+  <title>MNDRAMA — Нэвтрэх</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e50914'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial,sans-serif' font-weight='bold' font-size='28'%3EMD%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
       --bg: #090b10;
@@ -225,8 +225,8 @@
 <body>
   <section class="visual-side">
     <div class="top-bar">
-      <a class="brand" href="index.html"><span class="brand-badge">MK</span><span>MNKINO</span></a>
-      <a class="back-link" href="catalog.html">MNKINO →</a>
+      <a class="brand" href="index.html"><span class="brand-badge">MD</span><span>MNDRAMA</span></a>
+      <a class="back-link" href="catalog.html">MNDRAMA →</a>
     </div>
     <div class="visual-caption">
       <span>Онцгой үзвэр</span>
@@ -283,7 +283,8 @@
   <script>
     const SESSION_KEY = "kinosan_member_v1";
     const USERS_KEY = "kinosan_users_v1";
-    let step = "phone", phoneDigits = "", pinDigits = "", pinConfirmDigits = "", activeRegField = "pin", loginPinDigits = "", toastTimer = null;
+    const AUTH_API = "/api/auth";
+    let step = "phone", phoneDigits = "", pinDigits = "", pinConfirmDigits = "", activeRegField = "pin", loginPinDigits = "", toastTimer = null, busy = false;
 
     const readJSON = (k, f) => {
       try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : f; } catch { return f; }
@@ -306,6 +307,41 @@
       toastTimer = setTimeout(() => { el.hidden = true; }, 2500);
     }
 
+    async function callAuthApi(payload) {
+      try {
+        const res = await fetch(AUTH_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify(payload)
+        });
+        if (res.status === 404) return null;
+        const data = await res.json().catch(() => ({}));
+        return { ok: res.ok, status: res.status, data };
+      } catch {
+        return null;
+      }
+    }
+
+    function saveSessionFromUser(user, fallbackPurchased = []) {
+      const contact = normalizePhone(user.contact);
+      const purchasedIds = [
+        ...new Set([
+          ...(Array.isArray(user.purchasedIds) ? user.purchasedIds : []),
+          ...(Array.isArray(fallbackPurchased) ? fallbackPurchased : [])
+        ].map(String).filter(Boolean))
+      ];
+      const expiresAt = Number(user.expiresAt || 0);
+      const permanent = Boolean(user.permanent);
+      writeJSON(SESSION_KEY, {
+        contact,
+        name: user.name || null,
+        expiresAt,
+        permanent,
+        purchasedIds
+      });
+    }
+
     function buildKeypad(id, onDigit, onBack) {
       const keys = ["1","2","3","4","5","6","7","8","9","","0","back"];
       const el = document.getElementById(id);
@@ -318,7 +354,7 @@
       ).join("");
       el.addEventListener("click", e => {
         const b = e.target.closest(".key-btn");
-        if (!b) return;
+        if (!b || busy) return;
         if (b.dataset.k === "back") onBack();
         else if (b.dataset.k) onDigit(b.dataset.k);
       });
@@ -335,7 +371,7 @@
       const el = document.getElementById("phoneDisplay");
       el.textContent = phoneDigits ? (phoneDigits.length > 4 ? `${phoneDigits.slice(0,4)} ${phoneDigits.slice(4)}` : phoneDigits) : "9999 9999";
       el.classList.toggle("placeholder", !phoneDigits);
-      const ready = phoneDigits.length === 8;
+      const ready = phoneDigits.length === 8 && !busy;
       const btn = document.getElementById("phoneContinueBtn");
       btn.disabled = !ready;
       btn.classList.toggle("ready", ready);
@@ -344,7 +380,7 @@
     function renderReg() {
       renderPin("pinBoxes", pinDigits, activeRegField === "pin");
       renderPin("pinConfirmBoxes", pinConfirmDigits, activeRegField === "confirm");
-      const ready = document.getElementById("fullNameInput").value.trim().length >= 2 && pinDigits.length === 4 && pinConfirmDigits.length === 4;
+      const ready = document.getElementById("fullNameInput").value.trim().length >= 2 && pinDigits.length === 4 && pinConfirmDigits.length === 4 && !busy;
       const btn = document.getElementById("registerSubmitBtn");
       btn.disabled = !ready;
       btn.classList.toggle("ready", ready);
@@ -352,7 +388,7 @@
 
     function renderLogin() {
       renderPin("loginPinBoxes", loginPinDigits, true);
-      const ready = loginPinDigits.length === 4;
+      const ready = loginPinDigits.length === 4 && !busy;
       const btn = document.getElementById("loginSubmitBtn");
       btn.disabled = !ready;
       btn.classList.toggle("ready", ready);
@@ -366,6 +402,7 @@
     }
 
     function pushDigit(d) {
+      if (busy) return;
       if (step === "phone" && phoneDigits.length < 8) {
         phoneDigits += d;
         document.getElementById("phoneError").textContent = "";
@@ -387,6 +424,7 @@
     }
 
     function popDigit() {
+      if (busy) return;
       if (step === "phone") {
         phoneDigits = phoneDigits.slice(0, -1);
         renderPhone();
@@ -420,13 +458,25 @@
     document.getElementById("pinConfirmBoxes").addEventListener("click", () => { activeRegField = "confirm"; renderReg(); });
     document.getElementById("fullNameInput").addEventListener("input", renderReg);
 
-    document.getElementById("phoneContinueBtn").addEventListener("click", () => {
+    document.getElementById("phoneContinueBtn").addEventListener("click", async () => {
       const contact = normalizePhone(`+976${phoneDigits}`);
-      const users = readJSON(USERS_KEY, []);
-      const existing = users.find(u => normalizePhone(u.contact) === contact);
-
       document.getElementById("phoneError").textContent = "";
-      if (existing) {
+      busy = true;
+      renderPhone();
+
+      let exists = false;
+      const apiRes = await callAuthApi({ action: "check", contact });
+      if (apiRes && apiRes.ok) {
+        exists = Boolean(apiRes.data.exists);
+      } else {
+        const users = readJSON(USERS_KEY, []);
+        exists = users.some(u => normalizePhone(u.contact) === contact);
+      }
+
+      busy = false;
+      renderPhone();
+
+      if (exists) {
         loginPinDigits = "";
         document.getElementById("loginError").textContent = "";
         document.getElementById("loginInfo").textContent = "Энэ дугаар аль хэдийн бүртгэлтэй байна. Шинээр нээх боломжгүй тул PIN кодоор нэвтэрнэ үү.";
@@ -447,15 +497,35 @@
       document.getElementById("fullNameInput").focus();
     });
 
-    document.getElementById("registerSubmitBtn").addEventListener("click", () => {
+    document.getElementById("registerSubmitBtn").addEventListener("click", async () => {
       const err = document.getElementById("regError");
       const name = document.getElementById("fullNameInput").value.trim();
       if (name.length < 2) { err.textContent = "Бүтэн нэрээ оруулна уу."; return; }
       if (pinDigits !== pinConfirmDigits) { err.textContent = "PIN код хоорондоо таарахгүй байна."; return; }
 
       const contact = normalizePhone(`+976${phoneDigits}`);
+      busy = true;
+      renderReg();
+
+      const apiRes = await callAuthApi({ action: "register", contact, name, pin: String(pinDigits) });
+      if (apiRes) {
+        busy = false;
+        renderReg();
+        if (!apiRes.ok) {
+          err.textContent = apiRes.data.error || "Бүртгүүлэхэд алдаа гарлаа.";
+          return;
+        }
+        const serverUser = apiRes.data.user || { contact, name, expiresAt: 0, permanent: false, purchasedIds: [] };
+        saveSessionFromUser(serverUser);
+        showToast(`Бүртгэл амжилттай! Тавтай морил, ${name}.`);
+        setTimeout(() => { window.location.href = "index.html"; }, 450);
+        return;
+      }
+
       const users = readJSON(USERS_KEY, []);
       if (users.some(u => normalizePhone(u.contact) === contact)) {
+        busy = false;
+        renderReg();
         err.textContent = "Энэ дугаараар аль хэдийн хаяг нээгдсэн байна. Дахин бүртгэх боломжгүй.";
         return;
       }
@@ -473,25 +543,48 @@
       };
       users.push(user);
       writeJSON(USERS_KEY, users);
-      writeJSON(SESSION_KEY, {
-        contact,
-        name,
-        expiresAt: 0,
-        permanent: false,
-        purchasedIds: []
-      });
+      saveSessionFromUser(user);
+      busy = false;
+      renderReg();
       showToast(`Бүртгэл амжилттай! Тавтай морил, ${name}.`);
       setTimeout(() => { window.location.href = "index.html"; }, 450);
     });
 
-    document.getElementById("loginSubmitBtn").addEventListener("click", () => {
+    document.getElementById("loginSubmitBtn").addEventListener("click", async () => {
       const err = document.getElementById("loginError");
       const contact = normalizePhone(`+976${phoneDigits}`);
+      busy = true;
+      renderLogin();
+
+      const apiRes = await callAuthApi({ action: "login", contact, pin: String(loginPinDigits) });
+      if (apiRes) {
+        busy = false;
+        renderLogin();
+        if (!apiRes.ok) {
+          err.textContent = apiRes.data.error || "PIN код буруу байна.";
+          return;
+        }
+        const prevSession = readJSON(SESSION_KEY, {});
+        const sameSession = normalizePhone(prevSession.contact) === contact;
+        const user = apiRes.data.user || { contact };
+        saveSessionFromUser(user, sameSession ? prevSession.purchasedIds : []);
+        showToast(`Тавтай морил, ${user.name || contact}!`);
+        setTimeout(() => { window.location.href = "index.html"; }, 450);
+        return;
+      }
+
       const users = readJSON(USERS_KEY, []);
       const idx = users.findIndex(u => normalizePhone(u.contact) === contact);
       const user = idx >= 0 ? users[idx] : null;
-      if (!user) { err.textContent = "Хэрэглэгч олдсонгүй."; return; }
+      if (!user) {
+        busy = false;
+        renderLogin();
+        err.textContent = "Хэрэглэгч олдсонгүй.";
+        return;
+      }
       if (!user.pin || String(user.pin) !== String(loginPinDigits)) {
+        busy = false;
+        renderLogin();
         err.textContent = !user.pin
           ? "Энэ бүртгэлд PIN код тохируулаагүй байна. Админаар PIN шинэчлэнэ үү."
           : "PIN код буруу байна.";
@@ -512,13 +605,9 @@
 
       users[idx] = { ...user, purchasedIds, expiresAt, permanent, updatedAt };
       writeJSON(USERS_KEY, users);
-      writeJSON(SESSION_KEY, {
-        contact: normalizePhone(user.contact),
-        name: user.name || null,
-        expiresAt,
-        permanent,
-        purchasedIds
-      });
+      saveSessionFromUser({ ...user, purchasedIds, expiresAt, permanent });
+      busy = false;
+      renderLogin();
       showToast(`Тавтай морил, ${user.name || contact}!`);
       setTimeout(() => { window.location.href = "index.html"; }, 450);
     });
